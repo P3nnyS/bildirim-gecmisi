@@ -1,4 +1,4 @@
-/* Bildirim Geçmişi v0.2.0 — OLED-friendly, zero-blur, iOS-native CSS */
+/* Bildirim Geçmişi v0.3.0 — Sabit üst/alt çubuk, OLED saf siyah, sıfır blur */
 
 :root {
   --bg: #000000;
@@ -71,13 +71,14 @@ html,
 body {
   margin: 0;
   padding: 0;
+  height: 100%;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.42;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 .hidden {
@@ -114,24 +115,76 @@ code {
   overflow-wrap: anywhere;
 }
 
-/* App shell */
+/* Fixed-viewport flex shell — eliminates iOS WebKit sticky-header disappearing bug */
 .app-shell {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
   max-width: var(--max-width);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  overflow: hidden;
 }
 
-/* Header (solid bg — zero backdrop-filter GPU drain) */
+/* Header (pinned at top forever, zero backdrop-filter GPU drain) */
 .app-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
+  flex-shrink: 0;
+  z-index: 30;
   background: var(--bg);
-  padding: calc(var(--safe-top) + 12px) 16px 8px;
+  padding: calc(var(--safe-top) + 10px) 16px 8px;
   border-bottom: 0.5px solid var(--border);
+}
+
+/* In-app update notification banner */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding: 8px 10px 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--green-soft);
+  border: 0.5px solid rgba(48, 209, 88, 0.35);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.update-banner-text {
+  font-weight: 600;
+  color: var(--green);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.update-banner-btn {
+  border: none;
+  border-radius: 7px;
+  background: var(--green);
+  color: #06210c;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.update-banner-close {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
 }
 
 .header-row {
@@ -144,9 +197,34 @@ code {
 .header-title-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
   flex: 1;
+}
+
+.header-chat-avatar {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.header-chat-avatar .avatar-wrap {
+  width: 34px;
+  height: 34px;
+}
+
+.header-chat-avatar .avatar-circle {
+  width: 34px;
+  height: 34px;
+  font-size: 12.5px;
+}
+
+.header-chat-avatar .avatar-app-pip {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  padding: 2px;
+  border-width: 1.5px;
 }
 
 .title-stack {
@@ -165,7 +243,7 @@ code {
 }
 
 .page-title.chat-mode {
-  font-size: 18px;
+  font-size: 17px;
   letter-spacing: -0.015em;
 }
 
@@ -186,13 +264,13 @@ code {
 }
 
 .update-pill-btn {
-  height: 36px;
+  height: 35px;
   padding: 0 12px;
   border-radius: 999px;
   border: 0.5px solid rgba(10, 132, 255, 0.35);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -206,8 +284,8 @@ code {
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 35px;
+  height: 35px;
   border-radius: 50%;
   border: 0.5px solid var(--border);
   background: var(--surface);
@@ -227,7 +305,7 @@ code {
   background: var(--surface-pressed);
 }
 
-/* Theme icon visibility */
+/* Theme icons */
 .icon-sun { display: block; }
 .icon-moon { display: none; }
 :root[data-theme="light"] .icon-sun { display: none; }
@@ -235,7 +313,7 @@ code {
 
 /* Search */
 .search-wrap {
-  margin-top: 10px;
+  margin-top: 9px;
 }
 
 .search-box {
@@ -253,7 +331,7 @@ code {
 
 .search-input {
   width: 100%;
-  height: 37px;
+  height: 36px;
   padding: 0 34px 0 34px;
   border-radius: var(--radius-sm);
   border: 0.5px solid var(--border);
@@ -294,7 +372,7 @@ code {
 
 /* Filter chips */
 .filter-bar {
-  margin-top: 9px;
+  margin-top: 8px;
   margin-inline: -16px;
   padding-inline: 16px;
 }
@@ -338,10 +416,15 @@ code {
   font-weight: 600;
 }
 
-/* Main view area */
+/* Scrollable middle pane ONLY */
 .app-main {
   flex: 1;
-  padding: 12px 16px calc(92px + var(--safe-bottom));
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: 12px 16px 26px;
 }
 
 .app-main.in-chat {
@@ -356,7 +439,6 @@ code {
   display: block;
 }
 
-/* Active filter banner */
 .filter-banner {
   display: flex;
   align-items: center;
@@ -371,7 +453,6 @@ code {
   color: var(--text-secondary);
 }
 
-/* Grouped containers */
 .grouped-list,
 .grouped-card,
 .day-list {
@@ -381,7 +462,7 @@ code {
   overflow: hidden;
 }
 
-/* Avatar / app badge with tiny corner dot */
+/* App icon badges (crisp local SVG glyphs) */
 .avatar-wrap {
   position: relative;
   width: 44px;
@@ -404,6 +485,12 @@ code {
   user-select: none;
 }
 
+.app-badge svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
 .avatar-circle {
   width: 44px;
   height: 44px;
@@ -418,17 +505,23 @@ code {
   user-select: none;
 }
 
+.avatar-circle svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
 .avatar-app-pip {
   position: absolute;
   right: -2px;
   bottom: -2px;
-  min-width: 19px;
+  width: 19px;
   height: 19px;
-  padding: 0 3px;
+  padding: 2.5px;
   border-radius: 6px;
   border: 2px solid var(--surface);
   color: #ffffff;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -436,7 +529,13 @@ code {
   line-height: 1;
 }
 
-/* Chat list rows (Notisave style, OLED polished) */
+.avatar-app-pip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Chat rows */
 .chat-row {
   width: 100%;
   border: none;
@@ -478,6 +577,22 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.chat-row-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pin-mark {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  display: inline-flex;
 }
 
 .chat-row-time {
@@ -556,7 +671,7 @@ code {
   font-size: 12px;
 }
 
-/* Chat detail bubble view */
+/* Chat detail bubbles */
 .chat-messages {
   display: flex;
   flex-direction: column;
@@ -565,7 +680,7 @@ code {
 
 .chat-day-sep {
   align-self: center;
-  margin: 12px 0 4px;
+  margin: 10px 0 4px;
   padding: 4px 11px;
   border-radius: 999px;
   background: var(--surface);
@@ -578,7 +693,7 @@ code {
 .msg-bubble {
   align-self: flex-start;
   max-width: 88%;
-  padding: 9px 12px 7px;
+  padding: 8px 12px 6px;
   border-radius: 15px 15px 15px 5px;
   background: var(--bubble-bg);
   border: 0.5px solid var(--bubble-border);
@@ -587,6 +702,11 @@ code {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.msg-bubble.grouped-tight {
+  margin-top: -5px;
+  border-top-left-radius: 6px;
 }
 
 .msg-bubble:active {
@@ -605,7 +725,7 @@ code {
 
 .msg-text {
   font-size: 14.5px;
-  line-height: 1.45;
+  line-height: 1.44;
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -616,6 +736,50 @@ code {
   text-decoration: underline;
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
+}
+
+/* Clean media notification card (photo/sticker/video/voice/call) */
+.media-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface-pressed);
+  margin: 1px 0;
+}
+
+.media-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.media-icon.tone-green { background: var(--green-soft); color: var(--green); }
+.media-icon.tone-amber { background: var(--amber-soft); color: var(--amber); }
+.media-icon.tone-danger { background: var(--danger-soft); color: var(--danger); }
+
+.media-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.media-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.media-note {
+  font-size: 11px;
+  color: var(--text-tertiary);
 }
 
 .msg-otp-chip {
@@ -635,13 +799,13 @@ code {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
-  font-size: 11px;
+  gap: 5px;
+  font-size: 10.5px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
-/* Timeline rows */
+/* Timeline */
 .day-group {
   margin-bottom: 18px;
 }
@@ -781,7 +945,6 @@ code {
   vertical-align: middle;
 }
 
-/* Load more */
 .load-more-wrap {
   display: flex;
   justify-content: center;
@@ -1011,7 +1174,6 @@ code {
   padding: 0 !important;
 }
 
-/* Pure CSS iOS Switch */
 .ios-switch {
   appearance: none;
   -webkit-appearance: none;
@@ -1070,7 +1232,7 @@ code {
   color: var(--text);
 }
 
-/* Stats grid + mini CSS bar chart */
+/* Stats */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1277,10 +1439,10 @@ code {
   color: var(--text-secondary);
 }
 
-/* Floating Mark-All-Read button */
+/* Floating buttons inside app-shell */
 .fab-read {
-  position: fixed;
-  right: max(16px, calc((100vw - var(--max-width)) / 2 + 16px));
+  position: absolute;
+  right: 16px;
   bottom: calc(74px + var(--safe-bottom));
   z-index: 28;
   width: 50px;
@@ -1296,7 +1458,26 @@ code {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.fab-read:active {
+.fab-bottom {
+  position: absolute;
+  right: 16px;
+  bottom: calc(20px + var(--safe-bottom));
+  z-index: 28;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0.5px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.fab-read:active,
+.fab-bottom:active {
   transform: scale(0.95);
 }
 
@@ -1390,15 +1571,10 @@ code {
   max-width: 260px;
 }
 
-/* Bottom Tab Bar (4 tabs, solid OLED bg) */
+/* Bottom Tab Bar (pinned at bottom of fixed flex shell) */
 .tab-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex-shrink: 0;
   z-index: 30;
-  margin: 0 auto;
-  max-width: var(--max-width);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   background: var(--bg);
@@ -1744,8 +1920,7 @@ code {
 }
 
 @media (min-width: 721px) {
-  .app-shell,
-  .tab-bar {
+  .app-shell {
     border-inline: 0.5px solid var(--border);
   }
   .sheet-backdrop {

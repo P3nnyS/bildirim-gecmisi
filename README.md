@@ -1,4 +1,4 @@
-# Bildirim Geçmişi (iOS · v0.2.0 · %100 Yerel · Pil Dostu)
+# Bildirim Geçmişi (iOS · v0.3.0 · %100 Yerel · Pil Dostu)
 
 iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olmadan** bildirim geçmişini kaydetmeni, **sohbet sohbet** gruplamanı ve anında aramanı sağlayan %100 yerel, reklamsız ve ultra hafif uygulama (PWA).
 
@@ -8,27 +8,26 @@ iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olma
 
 ---
 
-## v0.2.0 Yenilikler (Notisave’den İlham Alındı — Reklamsız & OLED)
+## v0.3.0 Yenilikler
 
-- **Sohbetler sekmesi (grup & birebir gruplama):** WhatsApp, Telegram, Instagram, Mesajlar, Discord, Teams vb. mesajları artık tek tek dağınık değil, **gerçek sohbet ve grup adlarına göre** toplar. Bir sohbete dokunduğunda eskiden yeniye mesaj balonu görünümü açılır.
-- **Okunmamış takibi + Tek tıkla tümünü okundu işaretle (`✓`):** Yeni gelen bildirimler yeşil rozetle işaretlenir; sohbeti açınca otomatik okundu olur.
-- **Belirgin `Güncelle` butonu + Dosya seçmeden güncelleme (`#import=`):**
-  - Doğrudan `logs.txt` seçebilir, **ya da** bir kere kuracağın **“Bildirimleri Aç”** kestirmesiyle hiç dosya seçmeden tek dokunuşta yeni mesajları içeri aktarabilirsin.
-- **Akıllı filtreler:** `Okunmamış`, `Yıldızlı`, `Kodlar` (OTP doğrulama kodunu otomatik tespit edip tek tıkla kopyalar), `Linkler` (tıklanabilir güvenli `https://` bağlantılar), `Bugün`.
-- **Gürültülü özet bildirimleri gizle:** `"2 yeni mesaj"`, `"5 sohbetten yeni mesajlar"` gibi boş özet satırları otomatik saklanır.
-- **Uygulama birleştirme & engelleme:** Görünmez karakter/isim farklarından dolayı aynı uygulamanın ayrı ayrı listelenmesi düzeltildi. İstediğin uygulamayı gizleyebilir veya adını özelleştirebilirsin.
-- **İsteğe bağlı 4 haneli yerel PIN kilidi:** `SHA-256` özetli, %100 cihaz içi arayüz kilidi.
-- **Hafif istatistikler & dışa aktarma:** En çok bildirim gönderen uygulamalar çubukları, sohbeti `.txt` indirme, JSON/CSV yedek.
+- **Sabit üst ve alt çubuk:** Uzun sohbetlerde veya geçmişte aşağı/yukarı kaydırırken üst başlık (`← Geri`, arama, seçenekler) ve alt sekmeler artık **asla kaybolmaz** (iOS WebKit sticky hatası düzeltildi).
+- **Uygulama içi yeni sürüm bildirimi:** `./version.json` ve Service Worker algılamasıyla yeni bir sürüm yayınlandığında üstte **`Yeni sürüm hazır · Yenile`** şeridi çıkar (sıfır polling, yalnızca açılışta tek kontrol).
+- **Yerel vektör (SVG) uygulama logoları:** `WA`, `TL`, `XH`, `ML` gibi harfler yerine WhatsApp, Telegram, Instagram, Mesajlar, Telefon, Mail, Xiaomi Home, Bankalar, Kargo, Alışveriş, Spotify, YouTube, Steam, Midas, Antigravity vb. için **%100 yerel, dış ağ isteksiz SVG ikonlar**.
+- **Medya kartları + `Medya` filtresi:** “Bir çıkartma gönderdi”, “Bir fotoğraf gönderdi”, “Video”, “Sesli mesaj”, “Cevapsız arama”, “Konum” ve “Belge” bildirimleri özel medya kartlarıyla gösterilir ve tek dokunuşla filtrelenir.
+- **Sabitlenmiş (Pinned) sohbetler:** Sohbet içi `⋮` menüsünden önemli sohbetleri en üste sabitle.
+- **Sohbet cilası:** Ardışık aynı dakikalık mesajlar sıkılaştırıldı, sohbet içinde **en alta in (`↓`)** butonu ve başlıkta sohbet ikonu eklendi, `Telefon → Annem: Annem` tekrarı temizlendi.
+- **Gerçek 1-dokunuş `Güncelle`:** `Kurulum`da kestirme adı tanımlıysa üstteki **`Güncelle`** butonu ara pencere açmadan doğrudan kestirmeyi çalıştırır.
 
 ---
 
-## Neden Android Notisave Gibi Arka Planda Kendi İçeri Düşmüyor?
+## Dürüst Eksiler ve iOS Sınırları
 
-Android’de Notisave `NotificationListenerService` kullandığı için bildirimler doğrudan uygulamanın içine düşer. **iOS’ta Apple, bir web uygulamasının (PWA) arka planda dosya izlemesine izin vermez.**
-
-Bu yüzden pil tüketmeden iPhone’da mümkün olan en pratik ve ücretsiz mimari:
-1. **iOS 27 Kestirmeler** bildirim geldiği an arka planda `iPhone’umda/BildirimGecmisi/logs.txt` dosyasına yazar.
-2. **“Bildirimleri Aç”** kestirmesi (veya üstteki **`Güncelle`** butonu) tek dokunuşla dosya seçmeden yeni kayıtları uygulamaya aktarır.
+- **Arka planda sıfır dokunuşla içeri düşme yok:** Android’de `NotificationListenerService` doğrudan uygulamanın içine yazar. Apple iOS’ta bir PWA’nın arka planda `logs.txt` izlemesine izin vermez; bu yüzden **Kestirme + tek dokunuş `Güncelle`** kullanılır.
+- **Fotoğraf / çıkartma / sesli mesaj dosyaları gelmez:** iOS 27 Kestirmeler bildirim tetikleyicisi medya görselini paylaşmaz; yalnızca metin / medya türü etiketi gelir.
+- **“Herkesten sil” etiketi düşmez:** Mesaj silindiğinde iOS tetikleyici başlatmaz (daha önce geldiyse arşivde kalır).
+- **Face ID ile kilitli uygulamalar:** Sistem kilidi açık uygulamaların bildirimleri Kestirmeler’e aktarılmaz.
+- **Cihazlar arası senkron yok:** %100 yerel & sıfır backend tercih edildiği için veriler yalnızca bu iPhone’da tutulur (JSON/CSV yedek mevcuttur).
+- **`logs.txt` büyümesi:** Ayda bir `logs.txt` dosyasını boşaltmak Kestirmeler’i hızlandırır (uygulama içindeki IndexedDB arşivi silinmez).
 
 ---
 
@@ -52,30 +51,20 @@ Bu yüzden pil tüketmeden iPhone’da mümkün olan en pratik ve ücretsiz mima
 | `body` | **Bildirim → Gövde** |
 | `date` | **Bildirim → Tarih** |
 
-4. **Metin Dosyasına Ekle** (*Append to Text File*) ekle → girdi olarak **Sözlük** seç → konum **`iPhone’umda → BildirimGecmisi → logs.txt`**, **Yeni Satır Yap: Açık**.
+4. **Metin Dosyasına Ekle** → girdi olarak **Sözlük** → konum **`iPhone’umda → BildirimGecmisi → logs.txt`**, **Yeni Satır Yap: Açık**.
 5. Alt **`ⓘ` → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver** seçeneğini **AÇ**.
 
-### 3. Dosya Seçmeden Güncelleme Kestirmesi (“Bildirimleri Aç” — Önerilir)
+### 3. Dosya Seçmeden Güncelleme (“Bildirimleri Aç” — Önerilir)
 1. Kestirmeler’de yeni kestirme oluştur, adını **`Bildirimleri Aç`** yap.
 2. **Dosya Al** → `iPhone’umda/BildirimGecmisi/logs.txt`.
-3. **Metni Böl** (*Satırlar* veya JSON bloğuysa son **80** satır — URL çok uzamasın diye önerilir).
+3. **Metni Böl** (*Satırlar*) → URL çok uzamasın diye **Son N Öğeyi Al** (ör. 80).
 4. **Base64 Kodla** → *Satır Sonları: Yok*.
 5. **Metin**:
    ```text
    https://p3nnys.github.io/bildirim-gecmisi/#import=[Base64]
    ```
 6. **URL’yi Aç** → üstteki Metin’i bağla.
-7. İstersen bu kestirmeyi **Ana Ekrana Ekle** (tek ikonla hem günceller hem açar!) ve uygulamanın **Kurulum → Tek Dokunuşla Güncelleme Kestirmesi** kutusuna `Bildirimleri Aç` yazıp kaydet.
-
-*(Not: Dosya çok büyükse `logs.txt` dosyasını zaman zaman **Güncelle → Dosyadan seç** ile de aktarabilirsin; FNV-1a tekrar eleme sayesinde aynı mesajlar asla iki kez eklenmez.)*
-
----
-
-## Bilinen iOS 27 Sınırları
-- **Fotoğraf / medya ekleri** otomasyon tetikleyicisine verilmez.
-- **“Herkesten sil”** yeni bir tetikleyici başlatmaz (önceki kayıt arşivde kalır).
-- **Face ID İste** ile kilitlenen uygulamaların bildirimleri Kestirmeler’e aktarılmaz.
-- **iOS 26 ve öncesinde** Apple bildirim tetikleyicisini desteklemez.
+7. Uygulamanın **Kurulum → Tek Dokunuşla Güncelleme Kestirmesi** kutusuna `Bildirimleri Aç` yazıp **Kaydet**’e bas! Artık **`Güncelle`** tuşu dosya seçtirmeden doğrudan çalıştırır.
 
 ## Gizlilik & Optimizasyon
 - %100 cihaz içi, sıfır sunucu, sıfır reklam, sıfır analitik.

@@ -1,84 +1,229 @@
 'use strict';
 
 /*
- * Bildirim Geçmişi v0.2.0 — %100 Yerel, Sıfır Bağımlılıklı, Ultra Hafif iOS PWA
- * - Sohbet bazlı gruplama (grup sohbetleri + birebir mesajlar + uygulama akışları)
- * - #import= URL hash ile dosya seçmeden Kestirmeler senkronizasyonu
- * - Görünmez karakter temizleme & canonical uygulama birleştirme
- * - Okunmamış rozetleri, yıldızlı/favori, OTP kod yakalama, güvenli tıklanabilir linkler
- * - Özet bildirim gizleme, uygulama engelleme ve isteğe bağlı yerel SHA-256 PIN kilidi
+ * Bildirim Geçmişi v0.3.0 — %100 Yerel, Sıfır Bağımlılıklı, Ultra Hafif iOS PWA
+ * - Sabit flex kabuğu: iOS PWA'da kaydırırken üst/alt çubuk asla kaybolmaz
+ * - Yerel SVG uygulama logoları (sıfır dış ağ isteği, Retina keskinliği)
+ * - ./version.json + Service Worker ile uygulama içi yeni sürüm bildirimi
+ * - Medya kartları (fotoğraf/çıkartma/video/ses/arama) + Medya filtresi
+ * - Sabitlenmiş sohbetler, ardışık mesaj sıkılaştırması ve en alta in butonu
+ * - 1-dokunuş #import= kestirme senkronizasyonu, OTP/Link/Yıldızlı filtreler, PIN kilidi
  */
 
+const APP_VERSION = '0.3.0';
 const DB_NAME = 'bildirim_gecmisi_v1';
 const DB_VERSION = 1;
 const STORE_NOTIFS = 'notifications';
 const STORE_META = 'meta';
 const PAGE_SIZE = 40;
 const SEARCH_DEBOUNCE_MS = 140;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Yerel vektör ikon geometrileri (0 dış istek, 0 telifli raster dosya)
+const ICON_GLYPHS = Object.freeze({
+  whatsapp: [
+    ['path', { d: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z' }],
+    ['path', { d: 'M9.8 8.8c.2-.3.5-.3.7 0l.8 1.2c.2.2.1.5-.1.7l-.5.4c.4.8 1 1.4 1.8 1.8l.4-.5c.2-.2.5-.2.7-.1l1.2.8c.3.2.3.5 0 .7l-.6.6c-.4.4-1 .5-1.5.3a6.7 6.7 0 0 1-3.4-3.4c-.2-.5-.1-1.1.3-1.5l.2-.9z', fill: 'currentColor', stroke: 'none' }]
+  ],
+  telegram: [
+    ['path', { d: 'M22 2L11 13' }],
+    ['path', { d: 'M22 2L15 22l-4-9-9-4 20-7z' }]
+  ],
+  instagram: [
+    ['rect', { x: 3, y: 3, width: 18, height: 18, rx: 5 }],
+    ['circle', { cx: 12, cy: 12, r: 4 }],
+    ['circle', { cx: 17.5, cy: 6.5, r: 1, fill: 'currentColor', stroke: 'none' }]
+  ],
+  sms: [
+    ['path', { d: 'M21 12a8 8 0 0 1-8 8H7l-4 3 1.4-4.2A8 8 0 1 1 21 12z' }],
+    ['circle', { cx: 9, cy: 12, r: 0.9, fill: 'currentColor', stroke: 'none' }],
+    ['circle', { cx: 12, cy: 12, r: 0.9, fill: 'currentColor', stroke: 'none' }],
+    ['circle', { cx: 15, cy: 12, r: 0.9, fill: 'currentColor', stroke: 'none' }]
+  ],
+  phone: [
+    ['path', { d: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z' }]
+  ],
+  video: [
+    ['rect', { x: 2, y: 6, width: 14, height: 12, rx: 2.5 }],
+    ['path', { d: 'M22 8l-6 4 6 4V8z' }]
+  ],
+  mail: [
+    ['rect', { x: 2.5, y: 4.5, width: 19, height: 15, rx: 2.5 }],
+    ['path', { d: 'M3 7l9 6 9-6' }]
+  ],
+  home: [
+    ['path', { d: 'M3 10.5L12 3l9 7.5' }],
+    ['path', { d: 'M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5' }],
+    ['path', { d: 'M9.5 21v-6h5v6' }]
+  ],
+  bank: [
+    ['rect', { x: 2.5, y: 5, width: 19, height: 14, rx: 2.5 }],
+    ['path', { d: 'M2.5 10h19' }],
+    ['path', { d: 'M6.5 15h4' }]
+  ],
+  chart: [
+    ['path', { d: 'M4 19V5' }],
+    ['path', { d: 'M4 19h16' }],
+    ['path', { d: 'M8 14l3-4 4 3 5-6' }]
+  ],
+  bag: [
+    ['path', { d: 'M6 8h12l1 12H5L6 8z' }],
+    ['path', { d: 'M9 8V6a3 3 0 0 1 6 0v2' }]
+  ],
+  box: [
+    ['path', { d: 'M12 2.5l8.5 4.5v10L12 21.5 3.5 17V7L12 2.5z' }],
+    ['path', { d: 'M3.5 7L12 11.5 20.5 7' }],
+    ['path', { d: 'M12 11.5v10' }]
+  ],
+  play: [
+    ['rect', { x: 2.5, y: 5, width: 19, height: 14, rx: 4 }],
+    ['path', { d: 'M10 9l5.5 3-5.5 3V9z', fill: 'currentColor', stroke: 'none' }]
+  ],
+  music: [
+    ['path', { d: 'M4 10a10 10 0 0 1 16 0' }],
+    ['path', { d: 'M6.5 14a7 7 0 0 1 11 0' }],
+    ['path', { d: 'M9 17.5a3.5 3.5 0 0 1 6 0' }]
+  ],
+  code: [
+    ['circle', { cx: 6, cy: 6, r: 2.5 }],
+    ['circle', { cx: 18, cy: 6, r: 2.5 }],
+    ['circle', { cx: 6, cy: 18, r: 2.5 }],
+    ['path', { d: 'M6 8.5v7' }],
+    ['path', { d: 'M18 8.5a6.5 6.5 0 0 1-12 3' }]
+  ],
+  shield: [
+    ['path', { d: 'M12 2.5L4 6v6c0 5 3.4 8.5 8 9.5 4.6-1 8-4.5 8-9.5V6l-8-3.5z' }],
+    ['path', { d: 'M9 12l2 2 4-4' }]
+  ],
+  pin: [
+    ['path', { d: 'M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z' }],
+    ['circle', { cx: 12, cy: 10, r: 2.5 }]
+  ],
+  gamepad: [
+    ['rect', { x: 2.5, y: 7, width: 19, height: 10, rx: 5 }],
+    ['path', { d: 'M7 12h4' }],
+    ['path', { d: 'M9 10v4' }],
+    ['circle', { cx: 15.5, cy: 11, r: 0.9, fill: 'currentColor', stroke: 'none' }],
+    ['circle', { cx: 17.5, cy: 13, r: 0.9, fill: 'currentColor', stroke: 'none' }]
+  ],
+  cloud: [
+    ['path', { d: 'M6.5 18h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.5 3.5 3.5 0 0 0 6.5 18z' }]
+  ],
+  rocket: [
+    ['path', { d: 'M12 3c3.5 2 5 6 5 10l-5 4-5-4c0-4 1.5-8 5-10z' }],
+    ['path', { d: 'M7 13l-2.5 4 4-1' }],
+    ['path', { d: 'M17 13l2.5 4-4-1' }],
+    ['circle', { cx: 12, cy: 9.5, r: 1.4, fill: 'currentColor', stroke: 'none' }]
+  ],
+  note: [
+    ['rect', { x: 4, y: 3, width: 16, height: 18, rx: 2.5 }],
+    ['path', { d: 'M8 8h8M8 12h8M8 16h5' }]
+  ],
+  calendar: [
+    ['rect', { x: 3, y: 4.5, width: 18, height: 16.5, rx: 2.5 }],
+    ['path', { d: 'M3 9.5h18M8 2.5v4M16 2.5v4' }]
+  ],
+  spark: [
+    ['path', { d: 'M12 3l2.2 6.2L20.5 12l-6.3 2.8L12 21l-2.2-6.2L3.5 12l6.3-2.8L12 3z' }]
+  ],
+  chat: [
+    ['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]
+  ],
+  xlogo: [
+    ['path', { d: 'M4 4l16 16' }],
+    ['path', { d: 'M20 4L4 20' }]
+  ],
+  sticker: [
+    ['path', { d: 'M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h8l7-7V6a3 3 0 0 0-3-3h-3z' }],
+    ['path', { d: 'M14 21v-5a2 2 0 0 1 2-2h5' }],
+    ['circle', { cx: 9, cy: 10, r: 0.9, fill: 'currentColor', stroke: 'none' }],
+    ['circle', { cx: 14, cy: 10, r: 0.9, fill: 'currentColor', stroke: 'none' }],
+    ['path', { d: 'M9 14c1 1.1 2.2 1.5 3.5 1.1' }]
+  ],
+  photo: [
+    ['rect', { x: 3, y: 4.5, width: 18, height: 15, rx: 2.5 }],
+    ['circle', { cx: 8.5, cy: 9.5, r: 1.5 }],
+    ['path', { d: 'M21 16l-5-5-8 8' }]
+  ],
+  mic: [
+    ['rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }],
+    ['path', { d: 'M5 11a7 7 0 0 0 14 0' }],
+    ['path', { d: 'M12 18v3' }]
+  ],
+  doc: [
+    ['path', { d: 'M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8L14 2.5z' }],
+    ['path', { d: 'M14 2.5V8h5.5M8.5 13h7M8.5 17h5' }]
+  ],
+  pinSmall: [
+    ['path', { d: 'M12 17v5' }],
+    ['path', { d: 'M5 17h14l-1.5-5V6h1V4H5.5v2h1v6L5 17z' }]
+  ]
+});
 
 const KNOWN_APPS = Object.freeze({
-  'net.whatsapp.whatsapp': { name: 'WhatsApp', color: '#1ea952', initials: 'WA', messaging: true },
-  'com.burbn.instagram': { name: 'Instagram', color: '#d62976', initials: 'IG', messaging: true },
-  'ph.telegra.telegraph': { name: 'Telegram', color: '#229ed9', initials: 'TG', messaging: true },
-  'com.apple.mobilesms': { name: 'Mesajlar', color: '#28cd41', initials: 'MJ', messaging: true },
-  'com.facebook.messenger': { name: 'Messenger', color: '#0084ff', initials: 'MS', messaging: true },
-  'com.hammerandchisel.discord': { name: 'Discord', color: '#4752c4', initials: 'DC', messaging: true },
-  'com.toyopagroup.picaboo': { name: 'Snapchat', color: '#c4a600', initials: 'SC', messaging: true },
-  'com.microsoft.teams': { name: 'Teams', color: '#4b53bc', initials: 'TM', messaging: true },
-  'com.apple.mobilemail': { name: 'Mail', color: '#0a84ff', initials: 'ML' },
-  'com.apple.mobilephone': { name: 'Telefon', color: '#30d158', initials: 'TL' },
-  'com.apple.facetime': { name: 'FaceTime', color: '#30d158', initials: 'FT' },
-  'com.apple.findmy': { name: 'Bul', color: '#30d158', initials: 'BL' },
-  'com.apple.passbook': { name: 'Cüzdan', color: '#1c1c1e', initials: 'CZ' },
-  'com.apple.mobilenotes': { name: 'Notlar', color: '#d9a400', initials: 'NT' },
-  'com.apple.reminders': { name: 'Anımsatıcılar', color: '#0a84ff', initials: 'AN' },
-  'com.apple.mobilecal': { name: 'Takvim', color: '#e03a3e', initials: 'TK' },
-  'com.apple.mobilesafari': { name: 'Safari', color: '#0a84ff', initials: 'SF' },
-  'com.apple.news': { name: 'News', color: '#fa2d48', initials: 'NW' },
-  'com.apple.shortcuts': { name: 'Kestirmeler', color: '#1f6feb', initials: 'KS' },
-  'com.atebits.tweetie2': { name: 'X', color: '#2f3336', initials: 'X' },
-  'com.google.gmail': { name: 'Gmail', color: '#d93025', initials: 'GM' },
-  'com.google.ios.youtube': { name: 'YouTube', color: '#e52d27', initials: 'YT' },
-  'com.google.maps': { name: 'Google Haritalar', color: '#1a73e8', initials: 'GH' },
-  'com.google.authenticator': { name: 'Authenticator', color: '#2563eb', initials: 'AU' },
-  'com.azure.authenticator': { name: 'Authenticator', color: '#0078d4', initials: 'AU' },
-  'com.microsoft.skydrive': { name: 'OneDrive', color: '#0078d4', initials: 'OD' },
-  'com.zhiliaoapp.musically': { name: 'TikTok', color: '#222428', initials: 'TT' },
-  'com.spotify.client': { name: 'Spotify', color: '#1db954', initials: 'SP' },
-  'com.linkedin.linkedin': { name: 'LinkedIn', color: '#0a66c2', initials: 'in' },
-  'com.reddit.reddit': { name: 'Reddit', color: '#ff4500', initials: 'RD' },
-  'com.facebook.facebook': { name: 'Facebook', color: '#1877f2', initials: 'FB' },
-  'com.openai.chat': { name: 'ChatGPT', color: '#10a37f', initials: 'AI' },
-  'com.xiaomi.mihome': { name: 'Xiaomi Home', color: '#00b386', initials: 'XH' },
-  'com.valvesoftware.steam': { name: 'Steam', color: '#1b2838', initials: 'ST' },
-  'com.riotgames.mobile.leagueconnect': { name: 'Riot Mobile', color: '#d13639', initials: 'RM' },
-  'com.getmidas.app': { name: 'Midas', color: '#1d4ed8', initials: 'MD' },
-  'tr.gov.saglik.enabiz': { name: 'e-Nabız', color: '#0284c7', initials: 'eN' },
-  'com.dsm.trendyol': { name: 'Trendyol', color: '#f27a1a', initials: 'TY' },
-  'com.trendyol.ty': { name: 'Trendyol', color: '#f27a1a', initials: 'TY' },
-  'com.trendyol.trendyolgo': { name: 'Trendyol Go', color: '#f27a1a', initials: 'TG' },
-  'com.hepsiburada.hepsiburada': { name: 'Hepsiburada', color: '#ff6000', initials: 'HB' },
-  'com.getir.ios': { name: 'Getir', color: '#5d3ebc', initials: 'GT' },
-  'com.yemeksepeti.ios': { name: 'Yemeksepeti', color: '#fa0050', initials: 'YS' },
-  'com.sahibinden.sahibinden': { name: 'sahibinden', color: '#b59400', initials: 'SH' },
-  'com.garanti.cepsube': { name: 'Garanti BBVA', color: '#008542', initials: 'GB' },
-  'com.garantibbva.bonusflas': { name: 'BonusFlaş', color: '#008542', initials: 'BF' },
-  'com.isbank.isbankcep': { name: 'İşCep', color: '#004b93', initials: 'İŞ' },
-  'com.akbank.akbankdirekt': { name: 'Akbank', color: '#e30613', initials: 'AK' },
-  'com.yapikredi.cep': { name: 'Yapı Kredi', color: '#004f9f', initials: 'YK' },
-  'com.ziraatbank.ziraatmobil': { name: 'Ziraat Mobil', color: '#d71920', initials: 'ZM' },
-  'com.enpara.enpara': { name: 'Enpara', color: '#0070ba', initials: 'EP' },
-  'com.qnb.finansbank': { name: 'QNB', color: '#0a4a8f', initials: 'QN' },
-  'com.denizbank.mobildeniz': { name: 'MobilDeniz', color: '#005691', initials: 'MD' },
-  'com.papara.papara': { name: 'Papara', color: '#1b1b1d', initials: 'PP' },
-  'tr.gov.turkiye.edevlet': { name: 'e-Devlet', color: '#d92626', initials: 'eD' },
-  'com.turkcell.turkcell': { name: 'Turkcell', color: '#003a8f', initials: 'TC' },
-  'com.vodafone.selfservis': { name: 'Vodafone', color: '#e60000', initials: 'VF' },
-  'com.tt.oim': { name: 'Türk Telekom', color: '#0078c1', initials: 'TT' },
-  'com.yurticikargo.mobil': { name: 'Yurtiçi Kargo', color: '#004e9e', initials: 'YK' },
-  'com.aras.araskargo': { name: 'Aras Kargo', color: '#c8102e', initials: 'AK' },
-  'com.mngkargo.mng': { name: 'MNG Kargo', color: '#f37021', initials: 'MK' },
-  'com.github.stormbreaker.prod': { name: 'GitHub', color: '#24292f', initials: 'GH' }
+  'net.whatsapp.whatsapp': { name: 'WhatsApp', color: '#1ea952', initials: 'WA', icon: 'whatsapp', messaging: true },
+  'com.burbn.instagram': { name: 'Instagram', color: '#d62976', initials: 'IG', icon: 'instagram', messaging: true },
+  'ph.telegra.telegraph': { name: 'Telegram', color: '#229ed9', initials: 'TG', icon: 'telegram', messaging: true },
+  'com.apple.mobilesms': { name: 'Mesajlar', color: '#28cd41', initials: 'MJ', icon: 'sms', messaging: true },
+  'com.facebook.messenger': { name: 'Messenger', color: '#0084ff', initials: 'MS', icon: 'chat', messaging: true },
+  'com.hammerandchisel.discord': { name: 'Discord', color: '#4752c4', initials: 'DC', icon: 'gamepad', messaging: true },
+  'com.toyopagroup.picaboo': { name: 'Snapchat', color: '#c4a600', initials: 'SC', icon: 'chat', messaging: true },
+  'com.microsoft.teams': { name: 'Teams', color: '#4b53bc', initials: 'TM', icon: 'chat', messaging: true },
+  'com.apple.mobilemail': { name: 'Mail', color: '#0a84ff', initials: 'ML', icon: 'mail' },
+  'com.apple.mobilephone': { name: 'Telefon', color: '#30d158', initials: 'TL', icon: 'phone' },
+  'com.apple.facetime': { name: 'FaceTime', color: '#30d158', initials: 'FT', icon: 'video' },
+  'com.apple.findmy': { name: 'Bul', color: '#30d158', initials: 'BL', icon: 'pin' },
+  'com.apple.passbook': { name: 'Cüzdan', color: '#1c1c1e', initials: 'CZ', icon: 'bank' },
+  'com.apple.mobilenotes': { name: 'Notlar', color: '#d9a400', initials: 'NT', icon: 'note' },
+  'com.apple.reminders': { name: 'Anımsatıcılar', color: '#0a84ff', initials: 'AN', icon: 'note' },
+  'com.apple.mobilecal': { name: 'Takvim', color: '#e03a3e', initials: 'TK', icon: 'calendar' },
+  'com.apple.mobilesafari': { name: 'Safari', color: '#0a84ff', initials: 'SF', icon: 'pin' },
+  'com.apple.news': { name: 'News', color: '#fa2d48', initials: 'NW', icon: 'note' },
+  'com.apple.shortcuts': { name: 'Kestirmeler', color: '#1f6feb', initials: 'KS', icon: 'spark' },
+  'com.atebits.tweetie2': { name: 'X', color: '#2f3336', initials: 'X', icon: 'xlogo' },
+  'com.google.gmail': { name: 'Gmail', color: '#d93025', initials: 'GM', icon: 'mail' },
+  'com.google.ios.youtube': { name: 'YouTube', color: '#e52d27', initials: 'YT', icon: 'play' },
+  'com.google.maps': { name: 'Google Haritalar', color: '#1a73e8', initials: 'GH', icon: 'pin' },
+  'com.google.authenticator': { name: 'Authenticator', color: '#2563eb', initials: 'AU', icon: 'shield' },
+  'com.azure.authenticator': { name: 'Authenticator', color: '#0078d4', initials: 'AU', icon: 'shield' },
+  'com.google.antigravity': { name: 'Antigravity', color: '#0a84ff', initials: 'AG', icon: 'rocket' },
+  'com.microsoft.skydrive': { name: 'OneDrive', color: '#0078d4', initials: 'OD', icon: 'cloud' },
+  'com.zhiliaoapp.musically': { name: 'TikTok', color: '#222428', initials: 'TT', icon: 'play' },
+  'com.spotify.client': { name: 'Spotify', color: '#1db954', initials: 'SP', icon: 'music' },
+  'com.linkedin.linkedin': { name: 'LinkedIn', color: '#0a66c2', initials: 'in', icon: 'note' },
+  'com.reddit.reddit': { name: 'Reddit', color: '#ff4500', initials: 'RD', icon: 'chat' },
+  'com.facebook.facebook': { name: 'Facebook', color: '#1877f2', initials: 'FB', icon: 'chat' },
+  'com.openai.chat': { name: 'ChatGPT', color: '#10a37f', initials: 'AI', icon: 'spark' },
+  'com.xiaomi.mihome': { name: 'Xiaomi Home', color: '#00b386', initials: 'XH', icon: 'home' },
+  'com.valvesoftware.steam': { name: 'Steam', color: '#1b2838', initials: 'ST', icon: 'gamepad' },
+  'com.riotgames.mobile.leagueconnect': { name: 'Riot Mobile', color: '#d13639', initials: 'RM', icon: 'gamepad' },
+  'com.getmidas.app': { name: 'Midas', color: '#1d4ed8', initials: 'MD', icon: 'chart' },
+  'tr.gov.saglik.enabiz': { name: 'e-Nabız', color: '#0284c7', initials: 'eN', icon: 'shield' },
+  'com.dsm.trendyol': { name: 'Trendyol', color: '#f27a1a', initials: 'TY', icon: 'bag' },
+  'com.trendyol.ty': { name: 'Trendyol', color: '#f27a1a', initials: 'TY', icon: 'bag' },
+  'com.trendyol.trendyolgo': { name: 'Trendyol Go', color: '#f27a1a', initials: 'TG', icon: 'bag' },
+  'com.hepsiburada.hepsiburada': { name: 'Hepsiburada', color: '#ff6000', initials: 'HB', icon: 'bag' },
+  'com.getir.ios': { name: 'Getir', color: '#5d3ebc', initials: 'GT', icon: 'bag' },
+  'com.yemeksepeti.ios': { name: 'Yemeksepeti', color: '#fa0050', initials: 'YS', icon: 'bag' },
+  'com.sahibinden.sahibinden': { name: 'sahibinden', color: '#b59400', initials: 'SH', icon: 'bag' },
+  'com.garanti.cepsube': { name: 'Garanti BBVA', color: '#008542', initials: 'GB', icon: 'bank' },
+  'com.garantibbva.bonusflas': { name: 'BonusFlaş', color: '#008542', initials: 'BF', icon: 'bank' },
+  'com.isbank.isbankcep': { name: 'İşCep', color: '#004b93', initials: 'İŞ', icon: 'bank' },
+  'com.akbank.akbankdirekt': { name: 'Akbank', color: '#e30613', initials: 'AK', icon: 'bank' },
+  'com.yapikredi.cep': { name: 'Yapı Kredi', color: '#004f9f', initials: 'YK', icon: 'bank' },
+  'com.ziraatbank.ziraatmobil': { name: 'Ziraat Mobil', color: '#d71920', initials: 'ZM', icon: 'bank' },
+  'com.enpara.enpara': { name: 'Enpara', color: '#0070ba', initials: 'EP', icon: 'bank' },
+  'com.qnb.finansbank': { name: 'QNB', color: '#0a4a8f', initials: 'QN', icon: 'bank' },
+  'com.denizbank.mobildeniz': { name: 'MobilDeniz', color: '#005691', initials: 'MD', icon: 'bank' },
+  'com.papara.papara': { name: 'Papara', color: '#1b1b1d', initials: 'PP', icon: 'bank' },
+  'tr.gov.turkiye.edevlet': { name: 'e-Devlet', color: '#d92626', initials: 'eD', icon: 'shield' },
+  'com.turkcell.turkcell': { name: 'Turkcell', color: '#003a8f', initials: 'TC', icon: 'phone' },
+  'com.vodafone.selfservis': { name: 'Vodafone', color: '#e60000', initials: 'VF', icon: 'phone' },
+  'com.tt.oim': { name: 'Türk Telekom', color: '#0078c1', initials: 'TT', icon: 'phone' },
+  'com.yurticikargo.mobil': { name: 'Yurtiçi Kargo', color: '#004e9e', initials: 'YK', icon: 'box' },
+  'com.aras.araskargo': { name: 'Aras Kargo', color: '#c8102e', initials: 'AK', icon: 'box' },
+  'com.mngkargo.mng': { name: 'MNG Kargo', color: '#f37021', initials: 'MK', icon: 'box' },
+  'com.github.stormbreaker.prod': { name: 'GitHub', color: '#24292f', initials: 'GH', icon: 'code' }
 });
 
 const KNOWN_BY_NAME = (() => {
@@ -87,7 +232,6 @@ const KNOWN_BY_NAME = (() => {
     const folded = info.name.toLocaleLowerCase('tr-TR').trim();
     if (!map[folded]) map[folded] = bundleId;
   }
-  // Yaygın kısa eşleşmeler
   map['whatsapp business'] = 'net.whatsapp.whatsapp';
   map['mi home'] = 'com.xiaomi.mihome';
   map['microsoft teams'] = 'com.microsoft.teams';
@@ -108,6 +252,31 @@ const SENDER_COLORS = [
 ];
 
 // --- Yardımcı Fonksiyonlar ---
+
+function createSvgGlyph(name, size) {
+  const shapes = ICON_GLYPHS[name];
+  if (!shapes) return null;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  if (size) {
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+  }
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [tag, attrs] of shapes) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    svg.appendChild(node);
+  }
+  return svg;
+}
 
 function stripInvisible(str) {
   return String(str || '')
@@ -143,7 +312,19 @@ function hashId(appId, tsSec, title, subtitle, body) {
   return (h1 >>> 0).toString(36) + '-' + (h2 >>> 0).toString(36);
 }
 
-// Görünmez karakter, büyük/küçük harf ve iOS 27 `name`-bazlı ayrışmaları tek kimliğe indirger
+function compareSemver(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
 function canonicalizeAppId(rawApp, rawName) {
   const cleanApp = stripInvisible(rawApp);
   const cleanName = stripInvisible(rawName);
@@ -152,19 +333,16 @@ function canonicalizeAppId(rawApp, rawName) {
   const appFolded = trFold(cleanApp);
 
   if (KNOWN_APPS[appLower]) return appLower;
-
-  // Eğer rawName bilinen bir uygulama ise (ör. "WhatsApp"), rawApp'teki iOS 27 tuhaflığını yoksay
   if (nameFolded && KNOWN_BY_NAME[nameFolded]) return KNOWN_BY_NAME[nameFolded];
   if (appFolded && KNOWN_BY_NAME[appFolded]) return KNOWN_BY_NAME[appFolded];
 
-  // Bundle ID öneki veya alt dize eşleşmesi
   if (appLower.includes('net.whatsapp') || appFolded.startsWith('whatsapp')) return 'net.whatsapp.whatsapp';
   if (appLower.includes('burbn.instagram') || appFolded === 'instagram') return 'com.burbn.instagram';
   if (appLower.includes('telegra.telegraph') || appFolded === 'telegram') return 'ph.telegra.telegraph';
   if (appLower.includes('xiaomi.mihome') || appLower.includes('xiaomi.smarthome') || appFolded.includes('xiaomi home')) return 'com.xiaomi.mihome';
   if (appLower.includes('mobilesms')) return 'com.apple.mobilesms';
+  if (appFolded === 'antigravity' || appLower.includes('antigravity')) return 'com.google.antigravity';
 
-  // Eğer cleanName geçerli ve kısa bir uygulama adıysa ama cleanApp yoksa veya gürültülü ise
   if (!cleanApp && cleanName) return cleanName;
   if (cleanApp) return cleanApp;
   if (cleanName) return cleanName;
@@ -218,6 +396,7 @@ function getAppMeta(appId, providedName) {
     name,
     color,
     initials,
+    icon: known ? known.icon : '',
     messaging: Boolean(known && known.messaging)
   };
 }
@@ -256,6 +435,39 @@ function isSummaryNoise(rec) {
   );
 }
 
+// Medya bildirim algılayıcı (fotoğraf / çıkartma / video / sesli mesaj / arama / konum / belge)
+function detectMediaInfo(bodyText) {
+  const raw = stripInvisible(bodyText);
+  if (!raw) return null;
+  const f = trFold(raw);
+
+  if (/(bir çıkartma gönderdi|çıkartma gönderdi|^çıkartma$|sent a sticker|^sticker$)/.test(f) || f.includes('bir çıkartma')) {
+    return { kind: 'sticker', icon: 'sticker', label: 'Çıkartma', tone: 'tone-amber', note: 'iOS çıkartma görselini paylaşmaz' };
+  }
+  if (/(bir fotoğraf gönderdi|fotoğraf gönderdi|^fotoğraf$|^foto$|sent a photo|^photo$)/.test(f) || /^[\p{Emoji}\s]*fotoğraf$/u.test(f)) {
+    return { kind: 'photo', icon: 'photo', label: 'Fotoğraf', tone: '', note: 'iOS fotoğraf önizlemesini paylaşmaz' };
+  }
+  if (/(bir video gönderdi|video gönderdi|^video$|sent a video)/.test(f) || /^[\p{Emoji}\s]*video$/u.test(f)) {
+    return { kind: 'video', icon: 'video', label: 'Video', tone: '', note: 'iOS video dosyasını paylaşmaz' };
+  }
+  if (/(sesli mesaj|voice message|sent a voice)/.test(f)) {
+    return { kind: 'voice', icon: 'mic', label: 'Sesli mesaj', tone: 'tone-green', note: 'iOS ses kaydını paylaşmaz' };
+  }
+  if (/(cevapsız.*arama|missed.*call|görüntülü arama|sesli arama)/.test(f)) {
+    return { kind: 'call', icon: 'phone', label: raw.length <= 36 ? raw : 'Arama', tone: 'tone-danger', note: '' };
+  }
+  if (/(konum paylaştı|^konum$|shared a location|^location$)/.test(f)) {
+    return { kind: 'location', icon: 'pin', label: 'Konum', tone: 'tone-green', note: '' };
+  }
+  if (/(bir belge gönderdi|belge gönderdi|sent a document)/.test(f)) {
+    return { kind: 'document', icon: 'doc', label: 'Belge', tone: '', note: 'iOS dosya ekini paylaşmaz' };
+  }
+  if (/^[\p{Emoji}\s]*gif$/u.test(f) || f.includes('bir gif gönderdi')) {
+    return { kind: 'gif', icon: 'photo', label: 'GIF', tone: 'tone-amber', note: 'iOS medya dosyasını paylaşmaz' };
+  }
+  return null;
+}
+
 function extractOtpCode(bodyText, titleText = '') {
   const candidates = [stripInvisible(bodyText), stripInvisible(titleText)].filter(Boolean);
   const fullFolded = trFold(candidates.join(' '));
@@ -274,7 +486,6 @@ function hasHttpUrl(text) {
   return /https?:\/\/[^\s<>"{}|\\^`[\]]+/i.test(String(text || ''));
 }
 
-// Sohbet / Grup anahtarı belirleme (Notisave benzeri gruplama!)
 function getChatDescriptor(rec) {
   const meta = getAppMeta(rec.appId, rec.appName);
   const title = stripInvisible(rec.title);
@@ -301,11 +512,13 @@ function getChatDescriptor(rec) {
     }
   }
 
+  // Telefon / FaceTime'da "Annem: Annem" tekrarını engelle
+  const cleanSender = (title && trFold(title) !== trFold(meta.name)) ? title : '';
   return {
     chatKey: `${meta.appId}\x1fa`,
     chatTitle: meta.name,
     isGroup: false,
-    sender: (title && trFold(title) !== trFold(meta.name)) ? title : '',
+    sender: cleanSender,
     meta
   };
 }
@@ -408,15 +621,11 @@ function formatBytes(bytes) {
 
 function pickField(obj, keys) {
   const lowerMap = new Map();
-  for (const k of Object.keys(obj)) {
-    lowerMap.set(trFold(k), obj[k]);
-  }
+  for (const k of Object.keys(obj)) lowerMap.set(trFold(k), obj[k]);
   for (const key of keys) {
     if (lowerMap.has(key)) {
       const v = lowerMap.get(key);
-      if (v !== null && v !== undefined && stripInvisible(String(v)) !== '') {
-        return v;
-      }
+      if (v !== null && v !== undefined && stripInvisible(String(v)) !== '') return v;
     }
   }
   return '';
@@ -466,9 +675,7 @@ function extractJsonObjects(text) {
   let i = 0;
 
   while (i < len) {
-    while (i < len && (text[i] === ' ' || text[i] === '\t' || text[i] === '\r' || text[i] === '\n' || text[i] === ',')) {
-      i++;
-    }
+    while (i < len && (text[i] === ' ' || text[i] === '\t' || text[i] === '\r' || text[i] === '\n' || text[i] === ',')) i++;
     if (i >= len) break;
 
     if (text[i] === '[') {
@@ -480,10 +687,7 @@ function extractJsonObjects(text) {
       continue;
     }
 
-    if (text[i] !== '{') {
-      i++;
-      continue;
-    }
+    if (text[i] !== '{') { i++; continue; }
 
     const start = i;
     let depth = 0;
@@ -503,21 +707,13 @@ function extractJsonObjects(text) {
       else if (ch === '{') depth++;
       else if (ch === '}') {
         depth--;
-        if (depth === 0) {
-          end = i + 1;
-          i++;
-          break;
-        }
+        if (depth === 0) { end = i + 1; i++; break; }
       }
     }
 
     if (end !== -1) {
-      try {
-        objects.push(JSON.parse(text.slice(start, end)));
-      } catch (_) {}
-    } else {
-      break;
-    }
+      try { objects.push(JSON.parse(text.slice(start, end))); } catch (_) {}
+    } else break;
   }
   return objects;
 }
@@ -564,9 +760,7 @@ function parseDelimitedLine(line, delimiter) {
       if (ch === '"') {
         if (line[i + 1] === '"') { cur += '"'; i++; }
         else inQuotes = false;
-      } else {
-        cur += ch;
-      }
+      } else cur += ch;
     } else if (ch === '"') inQuotes = true;
     else if (ch === delimiter) { out.push(cur); cur = ''; }
     else cur += ch;
@@ -586,8 +780,7 @@ function parseCsvOrTsv(text, baseTs) {
   const hasHeader = firstCols.some((c) => headerHints.has(c));
 
   const records = [];
-  const startIdx = hasHeader ? 1 : 0;
-  for (let i = startIdx; i < lines.length; i++) {
+  for (let i = hasHeader ? 1 : 0; i < lines.length; i++) {
     const cols = parseDelimitedLine(lines[i], delimiter);
     if (cols.every((c) => !c.trim())) continue;
     let obj;
@@ -617,9 +810,7 @@ function parseImportText(rawText) {
   if (!text) return [];
   const baseTs = Date.now();
 
-  if (/<<<\s*NG\s*>>>/i.test(text)) {
-    return parseBlockFormat(text, baseTs);
-  }
+  if (/<<<\s*NG\s*>>>/i.test(text)) return parseBlockFormat(text, baseTs);
 
   if (text[0] === '[' || text[0] === '{') {
     const objs = extractJsonObjects(text);
@@ -634,42 +825,25 @@ function parseImportText(rawText) {
   return parseCsvOrTsv(text, baseTs);
 }
 
-// Base64 UTF-8 güvenli çözümleyici (#import= URL hash için)
 function decodeBase64Utf8(b64) {
-  const normalized = String(b64 || '')
-    .trim()
-    .replace(/\s+/g, '')
-    .replace(/-/g, '+')
-    .replace(/_/g, '/');
+  const normalized = String(b64 || '').trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
   const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
-  const binStr = typeof atob === 'function'
-    ? atob(padded)
-    : Buffer.from(padded, 'base64').toString('binary');
+  const binStr = typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('binary');
   const bytes = new Uint8Array(binStr.length);
-  for (let i = 0; i < binStr.length; i++) {
-    bytes[i] = binStr.charCodeAt(i);
-  }
+  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
   return new TextDecoder('utf-8').decode(bytes);
 }
 
 function decodeImportHash(hashStr) {
   const h = String(hashStr || '');
-  if (h.startsWith('#import=')) {
-    const raw = decodeURIComponent(h.slice('#import='.length));
-    return decodeBase64Utf8(raw);
-  }
-  if (h.startsWith('#import-text=')) {
-    return decodeURIComponent(h.slice('#import-text='.length));
-  }
+  if (h.startsWith('#import=')) return decodeBase64Utf8(decodeURIComponent(h.slice('#import='.length)));
+  if (h.startsWith('#import-text=')) return decodeURIComponent(h.slice('#import-text='.length));
   return '';
 }
 
 // --- IndexedDB Katmanı ---
 
-const memoryFallback = {
-  notifs: new Map(),
-  meta: new Map()
-};
+const memoryFallback = { notifs: new Map(), meta: new Map() };
 
 function openDb() {
   return new Promise((resolve) => {
@@ -681,9 +855,7 @@ function openDb() {
         const store = db.createObjectStore(STORE_NOTIFS, { keyPath: 'id' });
         store.createIndex('ts', 'ts', { unique: false });
       }
-      if (!db.objectStoreNames.contains(STORE_META)) {
-        db.createObjectStore(STORE_META, { keyPath: 'key' });
-      }
+      if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'key' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(null);
@@ -693,8 +865,7 @@ function openDb() {
 async function dbGetAllNotifs(db) {
   if (!db) return Array.from(memoryFallback.notifs.values());
   return new Promise((resolve) => {
-    const tx = db.transaction(STORE_NOTIFS, 'readonly');
-    const req = tx.objectStore(STORE_NOTIFS).getAll();
+    const req = db.transaction(STORE_NOTIFS, 'readonly').objectStore(STORE_NOTIFS).getAll();
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => resolve([]);
   });
@@ -737,8 +908,7 @@ async function dbClearNotifs(db) {
 async function dbGetMeta(db, key, fallback) {
   if (!db) return memoryFallback.meta.has(key) ? memoryFallback.meta.get(key) : fallback;
   return new Promise((resolve) => {
-    const tx = db.transaction(STORE_META, 'readonly');
-    const req = tx.objectStore(STORE_META).get(key);
+    const req = db.transaction(STORE_META, 'readonly').objectStore(STORE_META).get(key);
     req.onsuccess = () => resolve(req.result ? req.result.value : fallback);
     req.onerror = () => resolve(fallback);
   });
@@ -754,14 +924,15 @@ async function dbSetMeta(db, key, value) {
   });
 }
 
-// --- Uygulama Durumu ---
+// --- Durum ---
 
 const state = {
   db: null,
-  records: [],          // Yeni -> eski sıralı
+  records: [],
   idSet: new Set(),
   aliases: {},
-  blockedApps: [],      // Canonical appId listesi
+  blockedApps: [],
+  pinnedChats: [],
   hideSummary: true,
   retentionDays: 0,
   theme: 'dark',
@@ -769,20 +940,21 @@ const state = {
   lastSyncAt: 0,
   pinHash: '',
   pinSalt: '',
-  unlocked: true,
-  activeTab: 'chats',   // chats | timeline | apps | setup
+  activeTab: 'chats',
   activeChatKey: '',
   chatSearchOpen: false,
   chatSearchQuery: '',
   searchQuery: '',
-  catFilter: 'all',     // all | unread | starred | otp | links | today
+  catFilter: 'all',
   appFilter: '',
   displayLimit: PAGE_SIZE,
   chatsLimit: PAGE_SIZE,
   selectedRecord: null,
   aliasTargetAppId: '',
-  pinMode: 'unlock',    // unlock | setup | disable
-  pinBuffer: ''
+  pinMode: 'unlock',
+  pinBuffer: '',
+  waitingSw: null,
+  updateDismissed: false
 };
 
 let toastTimer = null;
@@ -792,25 +964,27 @@ const el = {};
 function cacheElements() {
   const ids = [
     'metaThemeColor', 'appMain', 'pageTitle', 'pageSubtitle',
-    'btnChatBack', 'headerActions', 'chatHeaderActions', 'updateBtnLabel',
+    'updateBanner', 'updateBannerText', 'btnApplyUpdate', 'btnDismissUpdate',
+    'btnChatBack', 'headerChatAvatar', 'headerActions', 'chatHeaderActions',
     'searchWrap', 'filterBar', 'searchInput', 'btnClearSearch', 'filterChips', 'activeAppChip',
-    'fileInput', 'tabBar', 'btnFabMarkRead', 'unreadTabDotChats', 'unreadTabDotTimeline',
+    'fileInput', 'tabBar', 'btnFabMarkRead', 'btnFabScrollBottom',
+    'unreadTabDotChats', 'unreadTabDotTimeline',
     'viewChats', 'viewChatDetail', 'viewTimeline', 'viewApps', 'viewSetup',
     'chatsFilterBanner', 'chatsFilterBannerText', 'chatsList', 'chatsLoadMoreWrap', 'btnChatsLoadMore',
     'emptyChats', 'emptyChatsTitle', 'emptyChatsDesc',
     'chatMessagesContainer',
     'activeFilterBanner', 'filterBannerText', 'timelineContainer', 'loadMoreWrap', 'btnLoadMore',
-    'emptyTimeline', 'emptyTitle', 'emptyDesc',
+    'emptyTimeline',
     'appsSummary', 'appsList', 'emptyApps',
     'lastSyncText', 'shortcutNameInput', 'toggleHideSummary', 'blockedCountSub',
-    'pinSettingTitle', 'pinSettingSub',
+    'appVersionSub', 'pinSettingTitle', 'pinSettingSub',
     'statTotal', 'statChats', 'statSize', 'statTopApps', 'retentionSelect',
     'swStatus', 'importUrlTemplate', 'toast',
     'updateBackdrop', 'btnRunShortcutSync',
     'detailBackdrop', 'detailBadge', 'detailAppName', 'detailTime',
     'detailTitle', 'detailSubtitle', 'detailMessage', 'detailOtpBar', 'detailOtpValue',
     'detailBundleId', 'btnStarNotif',
-    'chatOptionsBackdrop', 'chatOptionsTitle', 'btnChatBlockApp',
+    'chatOptionsBackdrop', 'chatOptionsTitle', 'btnChatPinToggle',
     'pasteBackdrop', 'pasteTextarea',
     'aliasBackdrop', 'aliasBundleCode', 'aliasInput',
     'blockedBackdrop', 'blockedAppsList',
@@ -819,7 +993,7 @@ function cacheElements() {
   ids.forEach((id) => { el[id] = document.getElementById(id); });
 }
 
-// --- Kayıt İşleme & Migration ---
+// --- Kayıt Zenginleştirme ---
 
 function enrichRecord(rec) {
   const chat = getChatDescriptor(rec);
@@ -830,24 +1004,24 @@ function enrichRecord(rec) {
   rec._sender = chat.sender;
   rec._otp = extractOtpCode(rec.body, rec.title);
   rec._hasLink = hasHttpUrl(`${rec.title} ${rec.body}`);
+  rec._media = detectMediaInfo(rec.body);
   rec._isSummary = isSummaryNoise(rec);
   rec._search = trFold(`${chat.meta.name} ${chat.chatTitle} ${rec.appId} ${rec.title} ${rec.subtitle} ${rec.body}`);
   return rec;
 }
 
 function stripInternal(rec) {
-  const { id, appId, appName, title, subtitle, body, ts, demo, unread, starred } = rec;
   return {
-    id,
-    appId,
-    appName: appName || '',
-    title: title || '',
-    subtitle: subtitle || '',
-    body: body || '',
-    ts,
-    demo: Boolean(demo),
-    unread: Boolean(unread),
-    starred: Boolean(starred)
+    id: rec.id,
+    appId: rec.appId,
+    appName: rec.appName || '',
+    title: rec.title || '',
+    subtitle: rec.subtitle || '',
+    body: rec.body || '',
+    ts: rec.ts,
+    demo: Boolean(rec.demo),
+    unread: Boolean(rec.unread),
+    starred: Boolean(rec.starred)
   };
 }
 
@@ -873,6 +1047,7 @@ function matchesCategoryAndSearch(rec, q) {
   if (state.catFilter === 'starred' && !rec.starred) return false;
   if (state.catFilter === 'otp' && !rec._otp) return false;
   if (state.catFilter === 'links' && !rec._hasLink) return false;
+  if (state.catFilter === 'media' && !rec._media) return false;
   if (state.catFilter === 'today' && rec.ts < startOfLocalDay(Date.now())) return false;
   if (q && !rec._search.includes(q)) return false;
   return true;
@@ -893,9 +1068,7 @@ async function addRecords(incoming, { silent = false, fromSync = false } = {}) {
 
   if (uniqueNew.length > 0) {
     await dbPutNotifs(state.db, uniqueNew);
-    for (const r of uniqueNew) {
-      state.records.push(enrichRecord(r));
-    }
+    for (const r of uniqueNew) state.records.push(enrichRecord(r));
     sortRecords();
     await applyRetention(true);
   }
@@ -908,15 +1081,9 @@ async function addRecords(incoming, { silent = false, fromSync = false } = {}) {
   render();
 
   if (!silent) {
-    if (incoming.length === 0) {
-      showToast('Geçerli bildirim kaydı bulunamadı.');
-    } else if (uniqueNew.length === 0) {
-      showToast(`Güncel — yeni kayıt yok (${dupes} mevcut).`);
-    } else {
-      showToast(dupes > 0
-        ? `${uniqueNew.length} yeni bildirim eklendi (${dupes} tekrar atlandı).`
-        : `${uniqueNew.length} yeni bildirim eklendi.`);
-    }
+    if (incoming.length === 0) showToast('Geçerli bildirim kaydı bulunamadı.');
+    else if (uniqueNew.length === 0) showToast(`Güncel — yeni kayıt yok (${dupes} mevcut).`);
+    else showToast(dupes > 0 ? `${uniqueNew.length} yeni bildirim eklendi (${dupes} tekrar atlandı).` : `${uniqueNew.length} yeni bildirim eklendi.`);
   }
   return { added: uniqueNew.length, dupes };
 }
@@ -927,12 +1094,8 @@ async function applyRetention(skipRender = false) {
   const toDelete = [];
   const kept = [];
   for (const rec of state.records) {
-    if (!rec.demo && rec.ts < cutoff) {
-      toDelete.push(rec.id);
-      state.idSet.delete(rec.id);
-    } else {
-      kept.push(rec);
-    }
+    if (!rec.demo && rec.ts < cutoff) { toDelete.push(rec.id); state.idSet.delete(rec.id); }
+    else kept.push(rec);
   }
   if (toDelete.length > 0) {
     state.records = kept;
@@ -942,7 +1105,7 @@ async function applyRetention(skipRender = false) {
   return toDelete.length;
 }
 
-// --- Güvenli DOM Metin + Link Oluşturucu (XSS-safe) ---
+// --- Güvenli DOM Araçları ---
 
 function appendTextWithSafeLinks(container, text) {
   const s = String(text || '');
@@ -950,9 +1113,7 @@ function appendTextWithSafeLinks(container, text) {
   let lastIndex = 0;
   let match;
   while ((match = regex.exec(s)) !== null) {
-    if (match.index > lastIndex) {
-      container.appendChild(document.createTextNode(s.slice(lastIndex, match.index)));
-    }
+    if (match.index > lastIndex) container.appendChild(document.createTextNode(s.slice(lastIndex, match.index)));
     const rawUrl = match[1].replace(/[.,;:!?)]+$/, '');
     const trailing = match[1].slice(rawUrl.length);
     try {
@@ -966,25 +1127,23 @@ function appendTextWithSafeLinks(container, text) {
         a.textContent = rawUrl;
         a.addEventListener('click', (ev) => ev.stopPropagation());
         container.appendChild(a);
-      } else {
-        container.appendChild(document.createTextNode(rawUrl));
-      }
+      } else container.appendChild(document.createTextNode(rawUrl));
     } catch (_) {
       container.appendChild(document.createTextNode(rawUrl));
     }
     if (trailing) container.appendChild(document.createTextNode(trailing));
     lastIndex = match.index + match[1].length;
   }
-  if (lastIndex < s.length) {
-    container.appendChild(document.createTextNode(s.slice(lastIndex)));
-  }
+  if (lastIndex < s.length) container.appendChild(document.createTextNode(s.slice(lastIndex)));
 }
 
 function createBadge(meta) {
   const b = document.createElement('span');
   b.className = 'app-badge';
   b.style.backgroundColor = meta.color;
-  b.textContent = meta.initials;
+  const glyph = meta.icon ? createSvgGlyph(meta.icon) : null;
+  if (glyph) b.appendChild(glyph);
+  else b.textContent = meta.initials;
   b.setAttribute('aria-hidden', 'true');
   return b;
 }
@@ -996,20 +1155,62 @@ function createChatAvatar(chat) {
 
   const circle = document.createElement('span');
   circle.className = 'avatar-circle';
-  circle.style.backgroundColor = chat.isGroup || chat.meta.messaging
-    ? getColorForLabel(chat.chatTitle)
-    : chat.meta.color;
-  circle.textContent = chat.meta.messaging ? getInitials(chat.chatTitle) : chat.meta.initials;
+  if (chat.meta.messaging) {
+    circle.style.backgroundColor = getColorForLabel(chat.chatTitle);
+    circle.textContent = getInitials(chat.chatTitle);
+  } else {
+    circle.style.backgroundColor = chat.meta.color;
+    const glyph = chat.meta.icon ? createSvgGlyph(chat.meta.icon) : null;
+    if (glyph) circle.appendChild(glyph);
+    else circle.textContent = chat.meta.initials;
+  }
   wrap.appendChild(circle);
 
-  // Köşede küçük uygulama etiketi (hangi uygulamadan geldiği bir bakışta belli olsun)
-  const pip = document.createElement('span');
-  pip.className = 'avatar-app-pip';
-  pip.style.backgroundColor = chat.meta.color;
-  pip.textContent = chat.meta.initials;
-  wrap.appendChild(pip);
+  // Köşede crisp SVG uygulama logosu yalnızca mesajlaşma sohbetlerinde (kişi/grup avatarı + uygulama rozeti)
+  if (chat.meta.messaging) {
+    const pip = document.createElement('span');
+    pip.className = 'avatar-app-pip';
+    pip.style.backgroundColor = chat.meta.color;
+    const pipGlyph = chat.meta.icon ? createSvgGlyph(chat.meta.icon) : null;
+    if (pipGlyph) pip.appendChild(pipGlyph);
+    else pip.textContent = chat.meta.initials;
+    wrap.appendChild(pip);
+  }
 
   return wrap;
+}
+
+function createMediaCardElement(media) {
+  const card = document.createElement('div');
+  card.className = 'media-card';
+  const iconBox = document.createElement('span');
+  iconBox.className = media.tone ? `media-icon ${media.tone}` : 'media-icon';
+  const glyph = createSvgGlyph(media.icon, 16);
+  if (glyph) iconBox.appendChild(glyph);
+  const meta = document.createElement('div');
+  meta.className = 'media-meta';
+  const lbl = document.createElement('span');
+  lbl.className = 'media-label';
+  lbl.textContent = media.label;
+  meta.appendChild(lbl);
+  if (media.note) {
+    const note = document.createElement('span');
+    note.className = 'media-note';
+    note.textContent = media.note;
+    meta.appendChild(note);
+  }
+  card.append(iconBox, meta);
+  return card;
+}
+
+function formatPreviewBody(rec) {
+  if (rec._sender && rec.body && trFold(rec._sender) === trFold(rec.body)) {
+    return rec._sender;
+  }
+  if (rec._media && rec.body.length <= 42) {
+    return rec._media.label;
+  }
+  return rec.body || rec.title || '(İçerik boş)';
 }
 
 // --- Sohbetler Hesabı ---
@@ -1028,6 +1229,7 @@ function buildChatsFromRecords(records) {
         messages: [],
         unreadCount: 0,
         hasStar: false,
+        pinned: state.pinnedChats.includes(rec._chatKey),
         last: rec
       };
       map.set(rec._chatKey, chat);
@@ -1038,11 +1240,14 @@ function buildChatsFromRecords(records) {
     if (rec.ts > chat.last.ts) chat.last = rec;
   }
   const chats = Array.from(map.values());
-  chats.sort((a, b) => b.last.ts - a.last.ts);
+  chats.sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.last.ts - a.last.ts;
+  });
   return chats;
 }
 
-// --- Görünümleri Çiz ---
+// --- Render ---
 
 function renderChats() {
   const list = el.chatsList;
@@ -1094,24 +1299,36 @@ function renderChats() {
 
     const top = document.createElement('div');
     top.className = 'chat-row-top';
-    const titleEl = document.createElement('span');
-    titleEl.className = 'chat-row-title';
-    titleEl.textContent = chat.chatTitle;
+    const titleWrap = document.createElement('span');
+    titleWrap.className = 'chat-row-title';
+    const titleTxt = document.createElement('span');
+    titleTxt.className = 'chat-row-title-text';
+    titleTxt.textContent = chat.chatTitle;
+    titleWrap.appendChild(titleTxt);
+    if (chat.pinned) {
+      const pinEl = document.createElement('span');
+      pinEl.className = 'pin-mark';
+      const pinSvg = createSvgGlyph('pinSmall', 12);
+      if (pinSvg) pinEl.appendChild(pinSvg);
+      titleWrap.appendChild(pinEl);
+    }
+
     const timeEl = document.createElement('span');
     timeEl.className = chat.unreadCount > 0 ? 'chat-row-time has-unread' : 'chat-row-time';
     timeEl.textContent = formatRelativeShort(chat.last.ts);
-    top.append(titleEl, timeEl);
+    top.append(titleWrap, timeEl);
 
     const bottom = document.createElement('div');
     bottom.className = 'chat-row-bottom';
     const preview = document.createElement('span');
     preview.className = 'chat-row-preview';
-    if (chat.last._sender) {
+    const suppressSender = chat.last._sender && trFold(chat.last._sender) === trFold(chat.last.body);
+    if (chat.last._sender && !suppressSender) {
       const sStrong = document.createElement('strong');
       sStrong.textContent = `${chat.last._sender}: `;
       preview.appendChild(sStrong);
     }
-    preview.appendChild(document.createTextNode(chat.last.body || chat.last.title || '(İçerik boş)'));
+    preview.appendChild(document.createTextNode(formatPreviewBody(chat.last)));
 
     const badges = document.createElement('span');
     badges.className = 'chat-row-badges';
@@ -1119,7 +1336,6 @@ function renderChats() {
       const star = document.createElement('span');
       star.className = 'star-mark';
       star.textContent = '★';
-      star.setAttribute('aria-label', 'Yıldızlı mesaj içerir');
       badges.appendChild(star);
     }
     if (chat.unreadCount > 0) {
@@ -1154,7 +1370,7 @@ function renderChatDetail() {
     .filter((r) => r._chatKey === state.activeChatKey && !(state.hideSummary && r._isSummary))
     .filter((r) => !q || r._search.includes(q))
     .slice()
-    .sort((a, b) => a.ts - b.ts); // Eskiden yeniye (WhatsApp / Notisave sohbet akışı!)
+    .sort((a, b) => a.ts - b.ts);
 
   if (msgs.length === 0) {
     const empty = document.createElement('div');
@@ -1169,6 +1385,8 @@ function renderChatDetail() {
 
   const frag = document.createDocumentFragment();
   let lastDay = -1;
+  let prevRec = null;
+
   for (const rec of msgs) {
     const dayTs = startOfLocalDay(rec.ts);
     if (dayTs !== lastDay) {
@@ -1177,10 +1395,21 @@ function renderChatDetail() {
       sep.textContent = formatDayLabel(dayTs);
       frag.appendChild(sep);
       lastDay = dayTs;
+      prevRec = null;
     }
 
+    // Ardışık aynı gönderen ve aynı dakikadaki mesajları sıkılaştır
+    const sameSenderTight = Boolean(
+      prevRec &&
+      trFold(prevRec._sender) === trFold(rec._sender) &&
+      Math.abs(rec.ts - prevRec.ts) < 90000
+    );
+
     const bubble = document.createElement('div');
-    bubble.className = rec.starred ? 'msg-bubble starred' : 'msg-bubble';
+    const classes = ['msg-bubble'];
+    if (sameSenderTight) classes.push('grouped-tight');
+    if (rec.starred) classes.push('starred');
+    bubble.className = classes.join(' ');
     bubble.setAttribute('role', 'button');
     bubble.tabIndex = 0;
     bubble.addEventListener('click', () => openDetail(rec));
@@ -1188,7 +1417,8 @@ function renderChatDetail() {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openDetail(rec); }
     });
 
-    if (rec._sender) {
+    const suppressSender = rec._sender && trFold(rec._sender) === trFold(rec.body);
+    if (rec._sender && !suppressSender && !sameSenderTight) {
       const sender = document.createElement('div');
       sender.className = 'msg-sender';
       sender.style.color = getSenderColor(rec._sender);
@@ -1196,10 +1426,14 @@ function renderChatDetail() {
       bubble.appendChild(sender);
     }
 
-    const textEl = document.createElement('div');
-    textEl.className = 'msg-text';
-    appendTextWithSafeLinks(textEl, rec.body || rec.title || '(Boş bildirim)');
-    bubble.appendChild(textEl);
+    if (rec._media) {
+      bubble.appendChild(createMediaCardElement(rec._media));
+    } else {
+      const textEl = document.createElement('div');
+      textEl.className = 'msg-text';
+      appendTextWithSafeLinks(textEl, rec.body || rec.title || '(Boş bildirim)');
+      bubble.appendChild(textEl);
+    }
 
     if (rec._otp) {
       const otpBtn = document.createElement('button');
@@ -1227,8 +1461,10 @@ function renderChatDetail() {
     bubble.appendChild(footer);
 
     frag.appendChild(bubble);
+    prevRec = rec;
   }
   container.appendChild(frag);
+  updateScrollBottomFab();
 }
 
 function renderTimeline() {
@@ -1323,7 +1559,7 @@ function renderTimeline() {
       if (rec.body) {
         const bodyEl = document.createElement('div');
         bodyEl.className = 'notif-body';
-        bodyEl.textContent = rec.body;
+        bodyEl.textContent = rec._media ? rec._media.label : rec.body;
         content.appendChild(bodyEl);
       }
       if (rec._otp) {
@@ -1377,13 +1613,7 @@ function renderApps() {
   }
 
   let apps = Array.from(byApp.values());
-  if (q) {
-    apps = apps.filter((a) =>
-      trFold(a.meta.name).includes(q) ||
-      trFold(a.appId).includes(q) ||
-      trFold(a.last.body).includes(q)
-    );
-  }
+  if (q) apps = apps.filter((a) => trFold(a.meta.name).includes(q) || trFold(a.appId).includes(q) || trFold(a.last.body).includes(q));
   apps.sort((a, b) => b.total - a.total || b.last.ts - a.last.ts);
 
   if (apps.length === 0) {
@@ -1404,11 +1634,7 @@ function renderApps() {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'app-row';
-    row.addEventListener('click', () => {
-      state.appFilter = app.appId;
-      state.chatsLimit = PAGE_SIZE;
-      switchTab('chats');
-    });
+    row.addEventListener('click', () => { state.appFilter = app.appId; state.chatsLimit = PAGE_SIZE; switchTab('chats'); });
 
     const body = document.createElement('div');
     body.className = 'app-row-body';
@@ -1424,7 +1650,7 @@ function renderApps() {
 
     const preview = document.createElement('div');
     preview.className = 'app-row-preview';
-    preview.textContent = `${app.chats.size} sohbet · ${app.last.body || app.last.title || app.appId}`;
+    preview.textContent = `${app.chats.size} sohbet · ${formatPreviewBody(app.last)}`;
     body.append(top, preview);
 
     const counts = document.createElement('div');
@@ -1447,19 +1673,20 @@ function renderApps() {
 }
 
 function renderStats() {
-  const uniqueChats = new Set(getVisibleBaseRecords().map((r) => r._chatKey)).size;
+  const visible = getVisibleBaseRecords();
+  const uniqueChats = new Set(visible.map((r) => r._chatKey)).size;
   let bytes = 0;
+  for (const r of state.records) bytes += (r.id.length + r.appId.length + r.title.length + r.subtitle.length + r.body.length + 48) * 2;
   const counts = new Map();
-  for (const r of state.records) {
-    bytes += (r.id.length + r.appId.length + r.title.length + r.subtitle.length + r.body.length + 48) * 2;
-    counts.set(r.appId, (counts.get(r.appId) || 0) + 1);
-  }
-  el.statTotal.textContent = String(state.records.length);
+  for (const r of visible) counts.set(r.appId, (counts.get(r.appId) || 0) + 1);
+
+  el.statTotal.textContent = String(visible.length);
   el.statChats.textContent = String(uniqueChats);
   el.statSize.textContent = formatBytes(bytes);
   el.retentionSelect.value = String(state.retentionDays);
   el.toggleHideSummary.checked = state.hideSummary;
   el.shortcutNameInput.value = state.shortcutName || '';
+  el.appVersionSub.textContent = `Mevcut sürüm: v${APP_VERSION}`;
 
   el.lastSyncText.textContent = state.lastSyncAt
     ? `Son güncelleme: ${formatRelativeShort(state.lastSyncAt)} (${new Date(state.lastSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })})`
@@ -1472,12 +1699,9 @@ function renderStats() {
   el.pinSettingTitle.textContent = state.pinHash ? 'Uygulama kilidi açık (PIN)' : 'Uygulama kilidi (4 haneli PIN)';
   el.pinSettingSub.textContent = state.pinHash ? 'Kaldırmak için dokun' : 'Kapalı — yerel SHA-256 koruması';
 
-  // En çok bildirim gönderen ilk 4 uygulama (saf CSS çubuk)
   const topBox = el.statTopApps;
   topBox.textContent = '';
-  const top = Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4);
+  const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
   if (top.length > 0) {
     const maxCount = top[0][1] || 1;
     for (const [appId, cnt] of top) {
@@ -1503,10 +1727,8 @@ function renderStats() {
     }
   }
 
-  // Canlı URL şablonu (kullanıcının fork'unda da doğru çalışır!)
-  const baseUrl = `${location.origin}${location.pathname}`;
   if (location.protocol.startsWith('http')) {
-    el.importUrlTemplate.textContent = `${baseUrl}#import=[Base64]`;
+    el.importUrlTemplate.textContent = `${location.origin}${location.pathname}#import=[Base64]`;
   }
 }
 
@@ -1518,9 +1740,19 @@ function renderUnreadIndicators() {
   el.btnFabMarkRead.classList.toggle('hidden', !showFab);
 }
 
+function updateScrollBottomFab() {
+  if (!state.activeChatKey) {
+    el.btnFabScrollBottom.classList.add('hidden');
+    return;
+  }
+  const distFromBottom = el.appMain.scrollHeight - el.appMain.scrollTop - el.appMain.clientHeight;
+  el.btnFabScrollBottom.classList.toggle('hidden', distFromBottom < 180);
+}
+
 function renderHeader() {
   const inChat = Boolean(state.activeChatKey);
   el.btnChatBack.classList.toggle('hidden', !inChat);
+  el.headerChatAvatar.classList.toggle('hidden', !inChat);
   el.headerActions.classList.toggle('hidden', inChat);
   el.chatHeaderActions.classList.toggle('hidden', !inChat);
   el.tabBar.classList.toggle('hidden', inChat);
@@ -1530,7 +1762,15 @@ function renderHeader() {
   if (inChat) {
     const msgs = state.records.filter((r) => r._chatKey === state.activeChatKey && !(state.hideSummary && r._isSummary));
     const sample = msgs[0];
-    const meta = sample ? getAppMeta(sample.appId, sample.appName) : { name: 'Sohbet' };
+    const meta = sample ? getAppMeta(sample.appId, sample.appName) : { name: 'Sohbet', color: '#334155', initials: '?', icon: '', messaging: false };
+    el.headerChatAvatar.textContent = '';
+    if (sample) {
+      el.headerChatAvatar.appendChild(createChatAvatar({
+        chatTitle: sample._chatTitle,
+        meta,
+        isGroup: sample._isGroup
+      }));
+    }
     el.pageTitle.textContent = sample ? sample._chatTitle : 'Sohbet';
     el.pageSubtitle.textContent = `${meta.name} · ${msgs.length} mesaj`;
     el.searchWrap.classList.toggle('hidden', !state.chatSearchOpen);
@@ -1572,17 +1812,13 @@ function renderHeader() {
 
 function render() {
   renderHeader();
-  if (state.activeChatKey) {
-    renderChatDetail();
-  } else if (state.activeTab === 'chats') {
-    renderChats();
-  } else if (state.activeTab === 'timeline') {
-    renderTimeline();
-  } else if (state.activeTab === 'apps') {
-    renderApps();
-  }
+  if (state.activeChatKey) renderChatDetail();
+  else if (state.activeTab === 'chats') renderChats();
+  else if (state.activeTab === 'timeline') renderTimeline();
+  else if (state.activeTab === 'apps') renderApps();
   renderStats();
   renderUnreadIndicators();
+  updateScrollBottomFab();
 }
 
 function switchTab(tab) {
@@ -1606,7 +1842,7 @@ function switchTab(tab) {
   el.viewApps.classList.toggle('active', tab === 'apps');
   el.viewSetup.classList.toggle('active', tab === 'setup');
   render();
-  window.scrollTo({ top: 0, behavior: 'auto' });
+  el.appMain.scrollTop = 0;
 }
 
 async function openChat(chatKey) {
@@ -1616,7 +1852,6 @@ async function openChat(chatKey) {
   el.searchInput.value = '';
   el.btnClearSearch.classList.add('hidden');
 
-  // Sohbetteki okunmamışları otomatik okundu yap
   const changed = [];
   for (const r of state.records) {
     if (r._chatKey === chatKey && r.unread) {
@@ -1632,8 +1867,10 @@ async function openChat(chatKey) {
   el.viewSetup.classList.remove('active');
   el.viewChatDetail.classList.add('active');
   render();
-  // Sohbeti açınca en alttaki (en yeni) mesaja in
-  requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+  requestAnimationFrame(() => {
+    el.appMain.scrollTop = el.appMain.scrollHeight;
+    updateScrollBottomFab();
+  });
 }
 
 function closeChat() {
@@ -1643,18 +1880,54 @@ function closeChat() {
 async function markAllRead() {
   const changed = [];
   for (const r of state.records) {
-    if (r.unread) {
-      r.unread = false;
-      changed.push(stripInternal(r));
-    }
+    if (r.unread) { r.unread = false; changed.push(stripInternal(r)); }
   }
-  if (changed.length === 0) {
-    showToast('Tüm bildirimler zaten okundu.');
-    return;
-  }
+  if (changed.length === 0) { showToast('Tüm bildirimler zaten okundu.'); return; }
   await dbPutNotifs(state.db, changed);
   render();
   showToast(`${changed.length} bildirim okundu işaretlendi.`);
+}
+
+// --- Yeni Sürüm Kontrolü (yalnızca açılışta 1 kez veya elle, sıfır polling) ---
+
+function showUpdateBanner(message) {
+  if (state.updateDismissed) return;
+  el.updateBannerText.textContent = message;
+  el.updateBanner.classList.remove('hidden');
+}
+
+async function checkForAppUpdate(manual = false) {
+  if (!location.protocol.startsWith('http')) {
+    if (manual) showToast('Sürüm kontrolü HTTPS / GitHub Pages’te çalışır.');
+    return;
+  }
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('status');
+    const data = await res.json();
+    if (data && data.version && compareSemver(data.version, APP_VERSION) > 0) {
+      state.updateDismissed = false;
+      showUpdateBanner(`Yeni sürüm hazır: v${data.version}`);
+      if (manual) showToast(`Yeni sürüm bulundu: v${data.version}`);
+    } else if (manual) {
+      showToast(`Güncelsin (v${APP_VERSION}).`);
+    }
+  } catch (_) {
+    if (manual) showToast('Çevrimdışı olduğun için kontrol edilemedi.');
+  }
+}
+
+async function applyAppUpdate() {
+  if (state.waitingSw) {
+    state.waitingSw.postMessage({ type: 'SKIP_WAITING' });
+  }
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch (_) {}
+  location.reload();
 }
 
 // --- Örnek Veri ---
@@ -1664,17 +1937,18 @@ function buildDemoRecords() {
   const min = 60000;
   const hr = 3600000;
   const samples = [
-    { app: 'net.whatsapp.WhatsApp', title: 'Bro', subtitle: "Ankara'daki kardeşler", body: 'Monitör fiyatı düşmüş: https://www.akakce.com/monitor/', ts: now - 6 * min },
+    { app: 'net.whatsapp.WhatsApp', title: 'Bro', subtitle: '', body: 'Bir çıkartma gönderdi', ts: now - 4 * min },
+    { app: 'net.whatsapp.WhatsApp', title: 'Bro', subtitle: '', body: 'Bir fotoğraf gönderdi', ts: now - 4 * min + 5000 },
+    { app: 'net.whatsapp.WhatsApp', title: 'Bro', subtitle: "Ankara'daki kardeşler", body: 'Monitör fiyatı düşmüş: https://www.akakce.com/monitor/', ts: now - 8 * min },
     { app: 'net.whatsapp.WhatsApp', title: 'Gizemimm ❤️', subtitle: 'Biz büyük bi ağaç dikmek istiyoruz', body: 'Harbi yaaaaa', ts: now - 14 * min },
     { app: 'net.whatsapp.WhatsApp', title: 'Zehracık', subtitle: 'Biz büyük bi ağaç dikmek istiyoruz', body: '14:30 da buluşuyoruz, unutmayın!', ts: now - 16 * min },
     { app: 'net.whatsapp.WhatsApp', title: 'Tubacık', subtitle: 'Biz büyük bi ağaç dikmek istiyoruz', body: 'Özlemden işte kafan gitmiş 😄', ts: now - 18 * min },
-    { app: 'net.whatsapp.WhatsApp', title: 'Annem', subtitle: '', body: 'Pazar kahvaltıya bekliyoruz, eksikleri yaz.', ts: now - 42 * min },
-    { app: 'com.xiaomi.mihome', title: 'Hareket algılandı', subtitle: '', body: 'Yatak odasında hareket tespit edildi.', ts: now - 48 * min },
+    { app: 'com.xiaomi.mihome', title: 'Hareket algılandı', subtitle: '', body: 'Yatak odasında hareket tespit edildi.', ts: now - 32 * min },
+    { app: 'com.apple.mobilephone', title: 'Annem', subtitle: '', body: 'Annem', ts: now - 48 * min },
     { app: 'com.apple.MobileSMS', title: '3499', subtitle: '', body: 'Tek kullanımlık doğrulama kodunuz: 482913. Kimseyle paylaşmayın.', ts: now - 2 * hr },
     { app: 'com.garanti.cepsube', title: 'Bonus Card', subtitle: '', body: '1245 ile biten kartınızdan 285,00 TL harcama yapılmıştır.', ts: now - 5 * hr },
-    { app: 'ph.telegra.Telegraph', title: 'Yazılım Kanalı', subtitle: '', body: 'iOS 27 Kestirmeler #import tek dokunuş güncelleme rehberi yayında.', ts: now - 26 * hr },
-    { app: 'com.trendyol.ty', title: 'Siparişin yolda!', subtitle: '', body: 'Sipariş #928471 kargoya verildi.', ts: now - 30 * hr },
-    { app: 'net.whatsapp.WhatsApp', title: 'WhatsApp', subtitle: '', body: '5 sohbetten yeni mesajlar', ts: now - 3 * min } // Özet filtresi testi için
+    { app: 'com.google.antigravity', title: 'Antigravity', subtitle: '', body: 'v0.3.0 güncellemesi hazırlandı.', ts: now - 26 * hr },
+    { app: 'net.whatsapp.WhatsApp', title: 'WhatsApp', subtitle: '', body: '5 sohbetten yeni mesajlar', ts: now - 2 * min }
   ];
   return samples.map((s) => ({
     id: hashId(canonicalizeAppId(s.app, ''), Math.floor(s.ts / 1000), s.title, s.subtitle, s.body),
@@ -1724,18 +1998,17 @@ async function copyText(text, successMsg) {
 // --- Güncelleme Akışı ---
 
 function handleQuickUpdateClick() {
+  // Kestirme tanımlıysa gerçekten 1 dokunuşla doğrudan çalıştır!
   if (state.shortcutName) {
-    el.btnRunShortcutSync.textContent = `“${state.shortcutName}” ile Güncelle`;
-    el.updateBackdrop.classList.remove('hidden');
-  } else {
-    el.fileInput.click();
+    window.location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(state.shortcutName)}`;
+    return;
   }
+  el.fileInput.click();
 }
 
 function runShortcutSync() {
   el.updateBackdrop.classList.add('hidden');
-  const url = `shortcuts://run-shortcut?name=${encodeURIComponent(state.shortcutName)}`;
-  window.location.href = url;
+  window.location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(state.shortcutName)}`;
 }
 
 async function checkUrlImport() {
@@ -1749,9 +2022,7 @@ async function checkUrlImport() {
     if (recs.length > 0) {
       await addRecords(recs, { fromSync: true });
       switchTab('chats');
-    } else {
-      showToast('Kestirmeden gelen veride geçerli kayıt yok.');
-    }
+    } else showToast('Kestirmeden gelen veride geçerli kayıt yok.');
   } catch (_) {
     history.replaceState(null, '', location.pathname + location.search);
     showToast('Kestirme verisi çözülemedi (Base64 kontrol et).');
@@ -1768,22 +2039,23 @@ function openDetail(rec) {
     renderUnreadIndicators();
   }
   const meta = getAppMeta(rec.appId, rec.appName);
-  el.detailBadge.textContent = meta.initials;
+  el.detailBadge.textContent = '';
   el.detailBadge.style.backgroundColor = meta.color;
+  const g = meta.icon ? createSvgGlyph(meta.icon) : null;
+  if (g) el.detailBadge.appendChild(g);
+  else el.detailBadge.textContent = meta.initials;
+
   el.detailAppName.textContent = meta.name;
   el.detailTime.textContent = formatFullDateTime(rec.ts);
   el.detailTitle.textContent = rec.title || '(Başlık yok)';
   el.detailSubtitle.textContent = rec.subtitle || '';
   el.detailSubtitle.classList.toggle('hidden', !rec.subtitle);
   el.detailMessage.textContent = '';
-  appendTextWithSafeLinks(el.detailMessage, rec.body || '(İçerik metni boş)');
+  if (rec._media) el.detailMessage.appendChild(createMediaCardElement(rec._media));
+  else appendTextWithSafeLinks(el.detailMessage, rec.body || '(İçerik metni boş)');
 
-  if (rec._otp) {
-    el.detailOtpValue.textContent = rec._otp;
-    el.detailOtpBar.classList.remove('hidden');
-  } else {
-    el.detailOtpBar.classList.add('hidden');
-  }
+  if (rec._otp) { el.detailOtpValue.textContent = rec._otp; el.detailOtpBar.classList.remove('hidden'); }
+  else el.detailOtpBar.classList.add('hidden');
   el.detailBundleId.textContent = rec.appId;
   el.btnStarNotif.textContent = rec.starred ? 'Yıldızı Kaldır' : 'Yıldızla';
   el.detailBackdrop.classList.remove('hidden');
@@ -1806,10 +2078,7 @@ function openAliasSheet(appId) {
 function openBlockedSheet() {
   const list = el.blockedAppsList;
   list.textContent = '';
-  const allAppIds = Array.from(new Set([
-    ...state.records.map((r) => r.appId),
-    ...state.blockedApps
-  ]));
+  const allAppIds = Array.from(new Set([...state.records.map((r) => r.appId), ...state.blockedApps]));
   allAppIds.sort((a, b) => getAppMeta(a, '').name.localeCompare(getAppMeta(b, '').name, 'tr-TR'));
 
   if (allAppIds.length === 0) {
@@ -1819,11 +2088,7 @@ function openBlockedSheet() {
     list.appendChild(row);
   } else {
     allAppIds.forEach((appId, idx) => {
-      if (idx > 0) {
-        const div = document.createElement('div');
-        div.className = 'cell-divider';
-        list.appendChild(div);
-      }
+      if (idx > 0) { const div = document.createElement('div'); div.className = 'cell-divider'; list.appendChild(div); }
       const meta = getAppMeta(appId, '');
       const row = document.createElement('div');
       row.className = 'cell-row';
@@ -1836,22 +2101,17 @@ function openBlockedSheet() {
       sub.className = 'cell-sub';
       sub.textContent = appId;
       body.append(title, sub);
-
       const sw = document.createElement('input');
       sw.type = 'checkbox';
       sw.className = 'ios-switch';
       sw.checked = state.blockedApps.includes(appId);
       sw.setAttribute('aria-label', `${meta.name} gizle`);
       sw.addEventListener('change', async () => {
-        if (sw.checked) {
-          if (!state.blockedApps.includes(appId)) state.blockedApps.push(appId);
-        } else {
-          state.blockedApps = state.blockedApps.filter((x) => x !== appId);
-        }
+        if (sw.checked) { if (!state.blockedApps.includes(appId)) state.blockedApps.push(appId); }
+        else state.blockedApps = state.blockedApps.filter((x) => x !== appId);
         await dbSetMeta(state.db, 'blockedApps', state.blockedApps);
         render();
       });
-
       row.append(createBadge(meta), body, sw);
       list.appendChild(row);
     });
@@ -1880,10 +2140,11 @@ function safeCsvCell(value) {
 function exportJson() {
   if (!state.records.length) { showToast('Dışa aktarılacak kayıt yok.'); return; }
   const payload = {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     aliases: state.aliases,
     blockedApps: state.blockedApps,
+    pinnedChats: state.pinnedChats,
     notifications: state.records.map(stripInternal)
   };
   downloadFile(`bildirim-yedek-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
@@ -1902,10 +2163,7 @@ function exportCsv() {
 }
 
 function exportActiveChatTxt() {
-  const msgs = state.records
-    .filter((r) => r._chatKey === state.activeChatKey)
-    .slice()
-    .sort((a, b) => a.ts - b.ts);
+  const msgs = state.records.filter((r) => r._chatKey === state.activeChatKey).slice().sort((a, b) => a.ts - b.ts);
   if (!msgs.length) return;
   const title = msgs[0]._chatTitle || 'sohbet';
   const lines = msgs.map((m) => `[${formatFullDateTime(m.ts)}] ${m._sender ? m._sender + ': ' : ''}${m.body || m.title}`);
@@ -1933,6 +2191,10 @@ async function handleFileSelected(ev) {
             state.blockedApps = Array.from(new Set([...state.blockedApps, ...parsed.blockedApps]));
             await dbSetMeta(state.db, 'blockedApps', state.blockedApps);
           }
+          if (Array.isArray(parsed.pinnedChats)) {
+            state.pinnedChats = Array.from(new Set([...state.pinnedChats, ...parsed.pinnedChats]));
+            await dbSetMeta(state.db, 'pinnedChats', state.pinnedChats);
+          }
           const recs = parsed.notifications.map((o, idx) => objectToRecord(o, Date.now() - idx * 1000)).filter(Boolean);
           await addRecords(recs, { fromSync: true });
           if (recs.length && state.activeTab === 'setup') switchTab('chats');
@@ -1957,8 +2219,7 @@ async function sha256Hex(str) {
 }
 
 function updatePinDots() {
-  const spans = el.pinDots.querySelectorAll('span');
-  spans.forEach((sp, i) => sp.classList.toggle('filled', i < state.pinBuffer.length));
+  el.pinDots.querySelectorAll('span').forEach((sp, i) => sp.classList.toggle('filled', i < state.pinBuffer.length));
 }
 
 function openPinOverlay(mode) {
@@ -1966,18 +2227,10 @@ function openPinOverlay(mode) {
   state.pinBuffer = '';
   el.pinError.classList.add('hidden');
   el.pinError.textContent = '';
-  if (mode === 'unlock') {
-    el.pinHeading.textContent = 'PIN Gir';
-    el.pinSub.textContent = 'Bildirim arşivini açmak için 4 haneli şifreni gir.';
-  } else if (mode === 'setup') {
-    el.pinHeading.textContent = 'Yeni 4 Haneli PIN';
-    el.pinSub.textContent = 'Bu cihazda yerel kilit olarak kaydedilir (unutursan site verilerini sıfırlaman gerekir).';
-  } else {
-    el.pinHeading.textContent = 'Kilidi Kaldır';
-    el.pinSub.textContent = 'Kapatmak için mevcut PIN kodunu gir.';
-  }
-  const cancelBtn = el.pinOverlay.querySelector('[data-key="cancel"]');
-  cancelBtn.classList.toggle('hidden', mode === 'unlock');
+  if (mode === 'unlock') { el.pinHeading.textContent = 'PIN Gir'; el.pinSub.textContent = 'Bildirim arşivini açmak için 4 haneli şifreni gir.'; }
+  else if (mode === 'setup') { el.pinHeading.textContent = 'Yeni 4 Haneli PIN'; el.pinSub.textContent = 'Bu cihazda yerel kilit olarak kaydedilir (unutursan site verilerini sıfırlaman gerekir).'; }
+  else { el.pinHeading.textContent = 'Kilidi Kaldır'; el.pinSub.textContent = 'Kapatmak için mevcut PIN kodunu gir.'; }
+  el.pinOverlay.querySelector('[data-key="cancel"]').classList.toggle('hidden', mode === 'unlock');
   updatePinDots();
   el.pinOverlay.classList.remove('hidden');
 }
@@ -2015,7 +2268,6 @@ async function handlePinSubmit() {
     renderStats();
     showToast('PIN kilidi kapatıldı.');
   } else {
-    state.unlocked = true;
     el.pinOverlay.classList.add('hidden');
   }
 }
@@ -2023,11 +2275,22 @@ async function handlePinSubmit() {
 // --- Olay Dinleyicileri ---
 
 function bindEvents() {
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+  el.btnChatBack.addEventListener('click', closeChat);
+  el.appMain.addEventListener('scroll', updateScrollBottomFab, { passive: true });
+  el.btnFabScrollBottom.addEventListener('click', () => {
+    el.appMain.scrollTop = el.appMain.scrollHeight;
+    updateScrollBottomFab();
   });
 
-  el.btnChatBack.addEventListener('click', closeChat);
+  // Update banner
+  el.btnApplyUpdate.addEventListener('click', applyAppUpdate);
+  el.btnDismissUpdate.addEventListener('click', () => {
+    state.updateDismissed = true;
+    el.updateBanner.classList.add('hidden');
+  });
+  document.getElementById('btnCheckAppUpdate').addEventListener('click', () => checkForAppUpdate(true));
+
   document.getElementById('btnThemeToggle').addEventListener('click', toggleTheme);
   document.getElementById('btnQuickImport').addEventListener('click', handleQuickUpdateClick);
   document.getElementById('btnImportFile').addEventListener('click', () => el.fileInput.click());
@@ -2036,14 +2299,12 @@ function bindEvents() {
   document.getElementById('btnAppsEmptyImport').addEventListener('click', handleQuickUpdateClick);
   el.fileInput.addEventListener('change', handleFileSelected);
 
-  // Update sheet
   document.getElementById('btnCloseUpdate').addEventListener('click', () => el.updateBackdrop.classList.add('hidden'));
   el.updateBackdrop.addEventListener('click', (ev) => { if (ev.target === el.updateBackdrop) el.updateBackdrop.classList.add('hidden'); });
   el.btnRunShortcutSync.addEventListener('click', runShortcutSync);
   document.getElementById('btnPickFileFromSheet').addEventListener('click', () => { el.updateBackdrop.classList.add('hidden'); el.fileInput.click(); });
   document.getElementById('btnPasteFromSheet').addEventListener('click', () => { el.updateBackdrop.classList.add('hidden'); el.pasteBackdrop.classList.remove('hidden'); el.pasteTextarea.focus(); });
 
-  // Shortcut name save
   document.getElementById('btnSaveShortcutName').addEventListener('click', async () => {
     state.shortcutName = el.shortcutNameInput.value.trim();
     await dbSetMeta(state.db, 'shortcutName', state.shortcutName);
@@ -2056,7 +2317,6 @@ function bindEvents() {
     showToast('Kestirme bağlantısı kaldırıldı.');
   });
 
-  // Demo
   const loadDemo = async () => {
     const res = await addRecords(buildDemoRecords(), { silent: true });
     showToast(res.added > 0 ? `${res.added} örnek bildirim yüklendi.` : 'Örnek veriler zaten yüklü.');
@@ -2066,19 +2326,17 @@ function bindEvents() {
   document.getElementById('btnLoadDemo').addEventListener('click', loadDemo);
   document.getElementById('btnEmptyGuide').addEventListener('click', () => {
     switchTab('setup');
-    document.getElementById('iosGuideSection').scrollIntoView({ behavior: 'auto', block: 'start' });
+    const sec = document.getElementById('iosGuideSection');
+    el.appMain.scrollTop = Math.max(0, sec.offsetTop - 8);
   });
 
-  // Search
   el.searchInput.addEventListener('input', () => {
     const val = el.searchInput.value;
     el.btnClearSearch.classList.toggle('hidden', !val);
     if (searchTimer) clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
-      if (state.activeChatKey) {
-        state.chatSearchQuery = val;
-        renderChatDetail();
-      } else {
+      if (state.activeChatKey) { state.chatSearchQuery = val; renderChatDetail(); }
+      else {
         state.searchQuery = val;
         state.displayLimit = PAGE_SIZE;
         state.chatsLimit = PAGE_SIZE;
@@ -2098,7 +2356,6 @@ function bindEvents() {
     el.searchInput.focus();
   });
 
-  // Chat header actions
   document.getElementById('btnChatSearchToggle').addEventListener('click', () => {
     state.chatSearchOpen = !state.chatSearchOpen;
     if (!state.chatSearchOpen) { state.chatSearchQuery = ''; el.searchInput.value = ''; }
@@ -2106,21 +2363,41 @@ function bindEvents() {
     renderChatDetail();
     if (state.chatSearchOpen) el.searchInput.focus();
   });
+
   document.getElementById('btnChatOptions').addEventListener('click', () => {
     const sample = state.records.find((r) => r._chatKey === state.activeChatKey);
     if (!sample) return;
     el.chatOptionsTitle.textContent = sample._chatTitle;
+    el.btnChatPinToggle.textContent = state.pinnedChats.includes(state.activeChatKey)
+      ? 'Sabitlemeyi Kaldır'
+      : 'Sohbeti Üste Sabitle';
     el.chatOptionsBackdrop.classList.remove('hidden');
   });
+
   document.getElementById('btnCloseChatOptions').addEventListener('click', () => el.chatOptionsBackdrop.classList.add('hidden'));
   el.chatOptionsBackdrop.addEventListener('click', (ev) => { if (ev.target === el.chatOptionsBackdrop) el.chatOptionsBackdrop.classList.add('hidden'); });
+
+  el.btnChatPinToggle.addEventListener('click', async () => {
+    const key = state.activeChatKey;
+    el.chatOptionsBackdrop.classList.add('hidden');
+    if (!key) return;
+    if (state.pinnedChats.includes(key)) {
+      state.pinnedChats = state.pinnedChats.filter((x) => x !== key);
+      showToast('Sabitleme kaldırıldı.');
+    } else {
+      state.pinnedChats.push(key);
+      showToast('Sohbet üste sabitlendi.');
+    }
+    await dbSetMeta(state.db, 'pinnedChats', state.pinnedChats);
+  });
+
   document.getElementById('btnChatExportTxt').addEventListener('click', () => { el.chatOptionsBackdrop.classList.add('hidden'); exportActiveChatTxt(); });
   document.getElementById('btnChatRenameApp').addEventListener('click', () => {
     const sample = state.records.find((r) => r._chatKey === state.activeChatKey);
     el.chatOptionsBackdrop.classList.add('hidden');
     if (sample) openAliasSheet(sample.appId);
   });
-  el.btnChatBlockApp.addEventListener('click', async () => {
+  document.getElementById('btnChatBlockApp').addEventListener('click', async () => {
     const sample = state.records.find((r) => r._chatKey === state.activeChatKey);
     el.chatOptionsBackdrop.classList.add('hidden');
     if (!sample) return;
@@ -2139,26 +2416,21 @@ function bindEvents() {
     await dbDeleteNotifs(state.db, ids);
     ids.forEach((id) => state.idSet.delete(id));
     state.records = state.records.filter((r) => r._chatKey !== state.activeChatKey);
+    state.pinnedChats = state.pinnedChats.filter((x) => x !== state.activeChatKey);
+    await dbSetMeta(state.db, 'pinnedChats', state.pinnedChats);
     showToast(`${ids.length} mesaj silindi.`);
     closeChat();
   });
 
-  // Filter chips
   el.filterChips.addEventListener('click', (ev) => {
     const btn = ev.target.closest('.chip');
     if (!btn) return;
-    if (btn.id === 'activeAppChip') {
-      state.appFilter = '';
-      render();
-      return;
-    }
+    if (btn.id === 'activeAppChip') { state.appFilter = ''; render(); return; }
     if (!btn.dataset.cat) return;
     state.catFilter = btn.dataset.cat;
     state.displayLimit = PAGE_SIZE;
     state.chatsLimit = PAGE_SIZE;
-    el.filterChips.querySelectorAll('.chip[data-cat]').forEach((c) => {
-      c.classList.toggle('active', c.dataset.cat === state.catFilter);
-    });
+    el.filterChips.querySelectorAll('.chip[data-cat]').forEach((c) => c.classList.toggle('active', c.dataset.cat === state.catFilter));
     if (state.activeTab === 'chats') renderChats();
     else if (state.activeTab === 'timeline') renderTimeline();
   });
@@ -2166,15 +2438,12 @@ function bindEvents() {
   const clearAppFilter = () => { state.appFilter = ''; render(); };
   document.getElementById('btnClearAppFilter').addEventListener('click', clearAppFilter);
   document.getElementById('btnClearAppFilterChats').addEventListener('click', clearAppFilter);
-
   el.btnLoadMore.addEventListener('click', () => { state.displayLimit += PAGE_SIZE; renderTimeline(); });
   el.btnChatsLoadMore.addEventListener('click', () => { state.chatsLimit += PAGE_SIZE; renderChats(); });
 
-  // Mark all read
   el.btnFabMarkRead.addEventListener('click', markAllRead);
   document.getElementById('btnMarkAllReadSettings').addEventListener('click', markAllRead);
 
-  // Hide summary toggle
   el.toggleHideSummary.addEventListener('change', async () => {
     state.hideSummary = el.toggleHideSummary.checked;
     await dbSetMeta(state.db, 'hideSummary', state.hideSummary);
@@ -2182,17 +2451,12 @@ function bindEvents() {
     showToast(state.hideSummary ? 'Özet bildirimler gizlendi.' : 'Özet bildirimler gösteriliyor.');
   });
 
-  // Blocked sheet
   document.getElementById('btnOpenBlocked').addEventListener('click', openBlockedSheet);
   document.getElementById('btnCloseBlocked').addEventListener('click', () => el.blockedBackdrop.classList.add('hidden'));
   el.blockedBackdrop.addEventListener('click', (ev) => { if (ev.target === el.blockedBackdrop) el.blockedBackdrop.classList.add('hidden'); });
 
-  // PIN lock
   document.getElementById('btnTogglePin').addEventListener('click', () => {
-    if (!window.crypto || !crypto.subtle) {
-      showToast('PIN kilidi yalnızca HTTPS üzerinde desteklenir.');
-      return;
-    }
+    if (!window.crypto || !crypto.subtle) { showToast('PIN kilidi yalnızca HTTPS üzerinde desteklenir.'); return; }
     openPinOverlay(state.pinHash ? 'disable' : 'setup');
   });
   document.getElementById('pinPad').addEventListener('click', (ev) => {
@@ -2208,7 +2472,6 @@ function bindEvents() {
     }
   });
 
-  // Retention / Export / Delete
   el.retentionSelect.addEventListener('change', async () => {
     state.retentionDays = Number(el.retentionSelect.value) || 0;
     await dbSetMeta(state.db, 'retentionDays', state.retentionDays);
@@ -2232,18 +2495,16 @@ function bindEvents() {
     await dbClearNotifs(state.db);
     state.records = [];
     state.idSet.clear();
+    state.pinnedChats = [];
+    await dbSetMeta(state.db, 'pinnedChats', []);
     state.appFilter = '';
     state.activeChatKey = '';
     render();
     showToast('Tüm yerel arşiv temizlendi.');
   });
 
-  // Copy import URL template
-  document.getElementById('btnCopyImportUrl').addEventListener('click', () => {
-    copyText(el.importUrlTemplate.textContent, 'URL şablonu kopyalandı.');
-  });
+  document.getElementById('btnCopyImportUrl').addEventListener('click', () => copyText(el.importUrlTemplate.textContent, 'URL şablonu kopyalandı.'));
 
-  // Detail sheet
   document.getElementById('btnCloseDetail').addEventListener('click', closeDetail);
   el.detailBackdrop.addEventListener('click', (ev) => { if (ev.target === el.detailBackdrop) closeDetail(); });
   document.getElementById('btnCopyOtp').addEventListener('click', () => {
@@ -2282,25 +2543,16 @@ function bindEvents() {
     showToast('Kayıt silindi.');
   });
 
-  // Paste sheet
-  document.getElementById('btnOpenPaste').addEventListener('click', () => {
-    el.pasteBackdrop.classList.remove('hidden');
-    el.pasteTextarea.focus();
-  });
+  document.getElementById('btnOpenPaste').addEventListener('click', () => { el.pasteBackdrop.classList.remove('hidden'); el.pasteTextarea.focus(); });
   const closePaste = () => el.pasteBackdrop.classList.add('hidden');
   document.getElementById('btnClosePaste').addEventListener('click', closePaste);
   document.getElementById('btnCancelPaste').addEventListener('click', closePaste);
   el.pasteBackdrop.addEventListener('click', (ev) => { if (ev.target === el.pasteBackdrop) closePaste(); });
   document.getElementById('btnConfirmPaste').addEventListener('click', async () => {
     const res = await addRecords(parseImportText(el.pasteTextarea.value), { fromSync: true });
-    if (res.added > 0) {
-      el.pasteTextarea.value = '';
-      closePaste();
-      switchTab('chats');
-    }
+    if (res.added > 0) { el.pasteTextarea.value = ''; closePaste(); switchTab('chats'); }
   });
 
-  // Alias sheet
   document.getElementById('btnCloseAlias').addEventListener('click', () => el.aliasBackdrop.classList.add('hidden'));
   el.aliasBackdrop.addEventListener('click', (ev) => { if (ev.target === el.aliasBackdrop) el.aliasBackdrop.classList.add('hidden'); });
   document.getElementById('btnSaveAlias').addEventListener('click', async () => {
@@ -2357,14 +2609,28 @@ function registerServiceWorker() {
   navigator.serviceWorker.register('./sw.js', { scope: './' })
     .then((reg) => {
       reg.update().catch(() => {});
-      el.swStatus.textContent = 'Çevrimdışı önbellek aktif (v0.2.0) · İnternetsiz çalışır.';
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        state.waitingSw = reg.waiting;
+        showUpdateBanner('Yeni sürüm indirildi · Yenile');
+      }
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            state.waitingSw = nw;
+            showUpdateBanner('Yeni sürüm hazır · Yenile');
+          }
+        });
+      });
+      el.swStatus.textContent = `Çevrimdışı önbellek aktif (v${APP_VERSION}) · İnternetsiz çalışır.`;
     })
     .catch(() => {
       el.swStatus.textContent = 'Çevrimdışı önbellek kaydedilemedi.';
     });
 }
 
-// --- Başlatma & Otomatik Kayıt Migration ---
+// --- Başlatma ---
 
 async function init() {
   cacheElements();
@@ -2374,6 +2640,7 @@ async function init() {
   state.theme = await dbGetMeta(state.db, 'theme', 'dark');
   state.aliases = await dbGetMeta(state.db, 'aliases', {});
   state.blockedApps = await dbGetMeta(state.db, 'blockedApps', []);
+  state.pinnedChats = await dbGetMeta(state.db, 'pinnedChats', []);
   state.hideSummary = Boolean(await dbGetMeta(state.db, 'hideSummary', true));
   state.retentionDays = Number(await dbGetMeta(state.db, 'retentionDays', 0));
   state.shortcutName = String(await dbGetMeta(state.db, 'shortcutName', '') || '');
@@ -2398,27 +2665,26 @@ async function init() {
   sortRecords();
   await applyRetention(true);
 
-  if (state.pinHash) {
-    state.unlocked = false;
-    openPinOverlay('unlock');
-  }
+  if (state.pinHash) openPinOverlay('unlock');
 
   render();
   await checkUrlImport();
   registerServiceWorker();
+  checkForAppUpdate(false);
 }
 
-// Test / CLI doğrulaması
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    APP_VERSION,
+    compareSemver,
+    detectMediaInfo,
     parseImportText,
     canonicalizeAppId,
     getChatDescriptor,
     getAppMeta,
     extractOtpCode,
     isSummaryNoise,
-    decodeImportHash,
-    hashId
+    decodeImportHash
   };
 } else if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', init);

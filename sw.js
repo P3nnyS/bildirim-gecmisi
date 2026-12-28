@@ -1,5 +1,5 @@
-/* Bildirim Geçmişi v0.2.0 — Stale-While-Revalidate + Çevrimdışı Önbellek */
-const CACHE_NAME = 'bildirim-gecmisi-v2';
+/* Bildirim Geçmişi v0.3.0 — Stale-While-Revalidate + SKIP_WAITING + Çevrimdışı Önbellek */
+const CACHE_NAME = 'bildirim-gecmisi-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -35,7 +41,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigasyon ve uygulama dosyaları: önbellekten anında aç, arka planda günceli çek (sıfır polling!)
+  // version.json her zaman ağdan kontrol edilsin (önbelleğe alınmasın)
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
+
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req).then((res) => {
