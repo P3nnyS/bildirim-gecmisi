@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <title>Bildirim Geçmişi — Yerel iOS Bildirim Arşivi</title>
+  <meta name="description" content="iPhone için %100 yerel, sıfır arka plan yükü ve maksimum pil optimizasyonuyla çalışan bildirim geçmişi uygulaması.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000" id="metaThemeColor">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bildirimler">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Başlık ve Arama -->
+    <header class="app-header" id="appHeader">
+      <div class="header-row">
+        <div>
+          <h1 class="page-title" id="pageTitle">Bildirimler</h1>
+          <p class="page-subtitle" id="pageSubtitle">Yerel arşiv yükleniyor…</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="btnQuickImport" aria-label="Dosyadan bildirim içe aktar" title="Dosyadan Güncelle">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnThemeToggle" aria-label="Tema değiştir" title="Tema Değiştir">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Arama & Filtre Çubuğu (Akış ve Uygulamalar sekmelerinde) -->
+      <div class="search-wrap" id="searchWrap">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="search" id="searchInput" class="search-input" placeholder="Uygulama, başlık veya içerik ara…" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button type="button" class="clear-search-btn hidden" id="btnClearSearch" aria-label="Aramayı temizle">×</button>
+        </div>
+      </div>
+
+      <!-- Tarih ve Uygulama Filtreleri (Yalnızca Akış) -->
+      <div class="filter-bar" id="filterBar" role="region" aria-label="Bildirim filtreleri">
+        <div class="chip-scroll" id="dateChips">
+          <button type="button" class="chip chip-app-filter hidden" id="activeAppChip"></button>
+          <button type="button" class="chip active" data-range="all">Tümü</button>
+          <button type="button" class="chip" data-range="today">Bugün</button>
+          <button type="button" class="chip" data-range="7d">Son 7 gün</button>
+          <button type="button" class="chip" data-range="30d">Son 30 gün</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Gizli Dosya Seçici -->
+    <input type="file" id="fileInput" class="visually-hidden" accept=".jsonl,.ndjson,.json,.txt,.csv,.tsv,.log,text/plain,application/json">
+
+    <!-- Ana İçerik Alanı -->
+    <main class="app-main" id="appMain">
+      <!-- 1. AKIŞ (Timeline) -->
+      <section class="view active" id="viewTimeline" aria-label="Bildirim akışı">
+        <div id="activeFilterBanner" class="filter-banner hidden">
+          <span id="filterBannerText"></span>
+          <button type="button" class="text-btn" id="btnClearAppFilter">Tümünü göster</button>
+        </div>
+        <div id="timelineContainer" class="timeline-container"></div>
+        <div id="loadMoreWrap" class="load-more-wrap hidden">
+          <button type="button" class="secondary-btn" id="btnLoadMore">Daha fazla göster</button>
+        </div>
+        <div id="emptyTimeline" class="empty-state hidden">
+          <div class="empty-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </div>
+          <h2 class="empty-title" id="emptyTitle">Henüz kayıtlı bildirim yok</h2>
+          <p class="empty-desc" id="emptyDesc">iOS 27 Kestirmeler otomasyonuyla telefonunda oluşan yerel kayıt dosyasını içe aktar veya arayüzü görmek için örnek veri yükle.</p>
+          <div class="empty-actions">
+            <button type="button" class="primary-btn" id="btnEmptyImport">Dosyadan İçe Aktar</button>
+            <button type="button" class="secondary-btn" id="btnEmptyDemo">Örnek Veriyi Gör</button>
+            <button type="button" class="text-btn" id="btnEmptyGuide">iOS 27 kurulum rehberi →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. UYGULAMALAR (App Breakdown) -->
+      <section class="view" id="viewApps" aria-label="Uygulama bazlı bildirimler">
+        <div id="appsSummary" class="apps-summary hidden"></div>
+        <div id="appsList" class="grouped-list"></div>
+        <div id="emptyApps" class="empty-state hidden">
+          <div class="empty-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+          </div>
+          <h2 class="empty-title">Uygulama özeti boş</h2>
+          <p class="empty-desc">Bildirim kaydı eklediğinde uygulama uygulama toplam sayı, bugünkü bildirimler ve son içerik burada gruplanır.</p>
+          <div class="empty-actions">
+            <button type="button" class="primary-btn" id="btnAppsEmptyImport">Dosyadan İçe Aktar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. KURULUM & VERİ (Setup, Import, Retention, Battery/Privacy) -->
+      <section class="view" id="viewSetup" aria-label="Kurulum ve veri yönetimi">
+        <!-- İçe Aktarma & Hızlı İşlemler -->
+        <div class="section-group">
+          <h2 class="section-label">İçe Aktar ve Güncelle</h2>
+          <div class="grouped-card">
+            <button type="button" class="cell-btn" id="btnImportFile">
+              <div class="cell-icon tone-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="12" y1="18" x2="12" y2="12"/>
+                  <polyline points="9 15 12 12 15 15"/>
+                </svg>
+              </div>
+              <div class="cell-body">
+                <div class="cell-title">Kayıt dosyasından güncelle</div>
+                <div class="cell-sub"><code>logs.txt</code> / <code>.jsonl</code> / <code>.json</code> / <code>.csv</code> — tekrar edenler otomatik elenir</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn" id="btnOpenPaste">
+              <div class="cell-icon tone-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="8" y="2" width="8" height="4" rx="1"/>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                </svg>
+              </div>
+              <div class="cell-body">
+                <div class="cell-title">Metin veya JSON yapıştır</div>
+                <div class="cell-sub">Panodaki bildirim kayıtlarını hızlıca arşive ekle</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn" id="btnLoadDemo">
+              <div class="cell-icon tone-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="5 3 19 12 5 21 5 3"/>
+                </svg>
+              </div>
+              <div class="cell-body">
+                <div class="cell-title">Örnek bildirimleri yükle</div>
+                <div class="cell-sub">Uygulama gruplama ve aramayı test et (sonra tek tıkla silinir)</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- İstatistik & Optimizasyon Durumu -->
+        <div class="section-group">
+          <h2 class="section-label">Yerel Depolama ve Performans</h2>
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <div class="stat-value" id="statTotal">0</div>
+              <div class="stat-label">Toplam kayıt</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-value" id="statApps">0</div>
+              <div class="stat-label">Uygulama</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-value" id="statSize">0 KB</div>
+              <div class="stat-label">Yerel boyut</div>
+            </div>
+          </div>
+          <div class="opt-note">
+            <strong>Pil / CPU / GPU:</strong> Sıfır arka plan servisi, sıfır zamanlayıcı, sıfır ağ isteği ve OLED saf siyah tema. Arşiv yalnızca bu ekrana baktığında okunur.
+          </div>
+        </div>
+
+        <!-- Saklama & Yedek -->
+        <div class="section-group">
+          <h2 class="section-label">Saklama Süresi ve Veri Yönetimi</h2>
+          <div class="grouped-card">
+            <div class="cell-row">
+              <div class="cell-body">
+                <label class="cell-title" for="retentionSelect">Otomatik eski kayıt temizleme</label>
+                <div class="cell-sub">Depolamayı ve belleği hafif tutmak için</div>
+              </div>
+              <select id="retentionSelect" class="ios-select">
+                <option value="0" selected>Sınırsız</option>
+                <option value="7">7 gün</option>
+                <option value="30">30 gün</option>
+                <option value="90">90 gün</option>
+                <option value="180">180 gün</option>
+                <option value="365">1 yıl</option>
+              </select>
+            </div>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn" id="btnExportJson">
+              <div class="cell-body">
+                <div class="cell-title">JSON yedek indir</div>
+                <div class="cell-sub">Tüm bildirimleri ve özel uygulama adlarını kaydet</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn" id="btnExportCsv">
+              <div class="cell-body">
+                <div class="cell-title">CSV olarak dışa aktar</div>
+                <div class="cell-sub">Tablo / Numbers / Excel ile açmak için</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn danger" id="btnDeleteDemo">
+              <div class="cell-body">
+                <div class="cell-title">Yalnızca örnek verileri sil</div>
+                <div class="cell-sub">Gerçek içe aktarılmış bildirimlere dokunmaz</div>
+              </div>
+            </button>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn danger" id="btnClearAll">
+              <div class="cell-body">
+                <div class="cell-title">Tüm arşivi temizle</div>
+                <div class="cell-sub">Bu cihazdaki IndexedDB veritabanını sıfırlar</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- iOS 27 Kestirmeler Kurulum Rehberi -->
+        <div class="section-group" id="iosGuideSection">
+          <h2 class="section-label">iOS 27 Kestirmeler (Shortcuts) Kurulumu</h2>
+          <div class="guide-card">
+            <p class="guide-intro">
+              iPhone’da pil tüketmeden arka planda diğer uygulamaların bildirimini kaydetmenin tek resmi yolu <strong>iOS 27 Kestirmeler Bildirim Otomasyonu</strong>dur. İstek/sunucu/sürekli çalışan uygulama yoktur; iOS yalnızca bildirim geldiği an 1 satır yazar ve uyur.
+            </p>
+            <ol class="guide-steps">
+              <li>
+                <strong>iOS sürümünü kontrol et:</strong> <em>Ayarlar → Genel → Hakkında</em> bölümünde <strong>iOS 27+</strong> olmalıdır. (iOS 26 ve öncesinde Apple başka uygulamaların bildirimini okumaya izin vermez.)
+              </li>
+              <li>
+                <strong>Kestirme oluştur:</strong> <em>Kestirmeler</em> uygulamasını aç, sağ üstten <strong>+</strong> → <strong>Düzenle → Otomasyon → Bildirim</strong> seç.
+              </li>
+              <li>
+                <strong>Uygulamaları seç:</strong> <em>Uygulama</em> alanından kaydetmek istediğin uygulamaları işaretle (WhatsApp, Banka, Instagram, Mesajlar…). <em>Filtre ekleme</em> — boş bırakırsan tüm bildirimleri yakalar.
+              </li>
+              <li>
+                <strong>Sözlük (Dictionary) işlemi ekle:</strong> Bildirim metinlerinde tırnak işareti veya satır sonu olsa bile bozulmaması için <em>Sözlük</em> işlemi ekle ve şu 6 anahtarı doldur:
+                <div class="kv-grid">
+                  <span><code>app</code></span><span>Bildirim → Uygulama → <strong>Paket Tanıtıcısı</strong> (<em>Bundle Identifier</em>)*</span>
+                  <span><code>name</code></span><span>Bildirim → Uygulama (boş gelirse otomatik eşlenir)</span>
+                  <span><code>title</code></span><span>Bildirim → <strong>Başlık</strong></span>
+                  <span><code>subtitle</code></span><span>Bildirim → <strong>Alt Başlık</strong></span>
+                  <span><code>body</code></span><span>Bildirim → <strong>Gövde</strong></span>
+                  <span><code>date</code></span><span>Bildirim → <strong>Tarih</strong> (ISO 8601)</span>
+                </div>
+                <p class="guide-tip">*iOS 27’de üçüncü taraf uygulamalarda uygulama adı boş gelebilir; <em>Paket Tanıtıcısı</em> (örn. <code>net.whatsapp.WhatsApp</code>) sağlam gelir. Bu uygulama bilinen uygulamaları otomatik isme çevirir.</p>
+              </li>
+              <li>
+                <strong>Yerel dosyaya ekle:</strong> <em>Metin Dosyasına Ekle</em> (<em>Append to Text File</em>) işlemini ekle, girdi olarak <strong>Sözlük</strong> çıktısını seç. Konum olarak <strong>iPhone’umda → BildirimGecmisi → <code>logs.txt</code></strong> kullan.
+                <p class="guide-tip">iCloud Drive yerine <strong>iPhone’umda</strong> seçmek pil tüketimini ve ağ trafiğini sıfıra indirir.</p>
+              </li>
+              <li>
+                <strong>Sessiz çalışma ayarları:</strong> Otomasyon ayarlarından <em>Çalıştırmadan Önce Sor</em> kapalı olsun; <em>Bilgi (ⓘ) → Gizlilik → <strong>Kilitliyken Çalıştırmaya İzin Ver</strong></em> seçeneğini aç. (İstersen <em>Yeni Satır Oluştur</em> açık kalsın — uygulama tek satır veya çok satırlı JSON bloklarının ikisini de okur.)
+              </li>
+            </ol>
+
+            <div class="template-box">
+              <div class="template-head">
+                <span>Alternatif düz metin şablonu (Sözlük istemezsen)</span>
+                <button type="button" class="mini-copy-btn" id="btnCopyTemplate">Kopyala</button>
+              </div>
+              <pre class="template-code" id="shortcutTemplate">&lt;&lt;&lt;NG&gt;&gt;&gt;
+t: [Tarih]
+a: [Paket Tanıtıcısı]
+n: [Uygulama]
+h: [Başlık]
+s: [Alt Başlık]
+b: [Gövde]</pre>
+            </div>
+
+            <div class="caveat-box">
+              <strong>Bilinen iOS 27 sınırları:</strong>
+              <ul>
+                <li>Fotoğraf/medya ekleri bildirim tetikleyicisine verilmez, yalnızca metin kaydedilir.</li>
+                <li>Karşı tarafın “Herkesten Sil” yaptığı bildirimler tetikleyici çalıştırmaz (zaten daha önce geldiyse arşivde kalır).</li>
+                <li>iOS’un <em>Face ID İste</em> ile kilitlediğin uygulamaların bildirimleri Kestirmeler’e aktarılmaz.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gizlilik & PWA Sürüm Bilgisi -->
+        <div class="section-group">
+          <div class="privacy-footer">
+            <strong>%100 Yerel · Açık Kaynak Dostu · Sıfır İzleyici</strong>
+            <span>Hiçbir veri cihazından dışarı gönderilmez. Content-Security-Policy ağ bağlantılarını yalnızca bu uygulamanın kendi önbelleğiyle sınırlar.</span>
+            <span class="version-line" id="swStatus">Çevrimdışı önbellek hazırlanıyor…</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Alt Sekme Çubuğu (Başparmak Dostu iOS Tab Bar) -->
+    <nav class="tab-bar" aria-label="Ana sekmeler">
+      <button type="button" class="tab-btn active" data-tab="timeline" aria-current="page">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
+        </svg>
+        <span>Akış</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="apps">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+        <span>Uygulamalar</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="setup">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12"/>
+          <polyline points="7 8 12 3 17 8"/>
+          <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+        <span>Kurulum</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bildirim Detay Sayfası (Alt Sheet) -->
+  <div class="sheet-backdrop hidden" id="detailBackdrop" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div class="sheet-app-meta">
+          <span class="app-badge" id="detailBadge"></span>
+          <div>
+            <div class="sheet-app-name" id="detailAppName"></div>
+            <div class="sheet-time" id="detailTime"></div>
+          </div>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseDetail" aria-label="Kapat">×</button>
+      </div>
+      <div class="sheet-body">
+        <h2 class="detail-title" id="detailTitle"></h2>
+        <div class="detail-subtitle hidden" id="detailSubtitle"></div>
+        <p class="detail-message" id="detailMessage"></p>
+        <div class="detail-meta-row">
+          <span class="meta-label">Paket ID</span>
+          <code id="detailBundleId"></code>
+        </div>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="secondary-btn" id="btnCopyNotif">Metni Kopyala</button>
+        <button type="button" class="secondary-btn" id="btnRenameApp">Uygulama Adı</button>
+        <button type="button" class="secondary-btn danger-btn" id="btnDeleteNotif">Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yapıştırarak İçe Aktar Sayfası -->
+  <div class="sheet-backdrop hidden" id="pasteBackdrop" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+    <div class="sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="pasteTitle">Bildirim verisi yapıştır</h2>
+        <button type="button" class="close-btn" id="btnClosePaste" aria-label="Kapat">×</button>
+      </div>
+      <p class="paste-hint">JSON/JSONL satırlarını, <code>&lt;&lt;&lt;NG&gt;&gt;&gt;</code> bloklarını veya CSV/TSV metnini yapıştır.</p>
+      <textarea id="pasteTextarea" class="paste-textarea" rows="8" placeholder='{"app":"net.whatsapp.WhatsApp","title":"Ahmet","body":"Akşam görüşüyor muyuz?","date":"2026-12-28T14:10:00+03:00"}'></textarea>
+      <div class="sheet-actions">
+        <button type="button" class="secondary-btn" id="btnCancelPaste">Vazgeç</button>
+        <button type="button" class="primary-btn" id="btnConfirmPaste">İçe Aktar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Uygulama Adı Düzenleme Sayfası -->
+  <div class="sheet-backdrop hidden" id="aliasBackdrop" role="dialog" aria-modal="true" aria-labelledby="aliasTitle">
+    <div class="sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="aliasTitle">Özel uygulama adı</h2>
+        <button type="button" class="close-btn" id="btnCloseAlias" aria-label="Kapat">×</button>
+      </div>
+      <p class="paste-hint">Paket kimliği: <code id="aliasBundleCode"></code></p>
+      <input type="text" id="aliasInput" class="alias-input" maxlength="48" placeholder="Örn: Ziraat Mobil">
+      <div class="sheet-actions">
+        <button type="button" class="secondary-btn danger-btn" id="btnClearAppLogs">Bu uygulamanın loglarını sil</button>
+        <button type="button" class="primary-btn" id="btnSaveAlias">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirim Toast -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
