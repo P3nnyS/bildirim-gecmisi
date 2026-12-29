@@ -10,7 +10,7 @@
  * - 1-dokunuş #import= kestirme senkronizasyonu, OTP/Link/Yıldızlı filtreler, PIN kilidi
  */
 
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.3.2';
 const DB_NAME = 'bildirim_gecmisi_v1';
 const DB_VERSION = 1;
 const STORE_NOTIFS = 'notifications';
@@ -827,18 +827,33 @@ function parseImportText(rawText) {
 }
 
 function decodeBase64Utf8(b64) {
-  const normalized = String(b64 || '').trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
-  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  const normalized = String(b64 || '')
+    .trim()
+    .replace(/[\r\n\t]+/g, '')
+    .replace(/ /g, '+')
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+    .replace(/[^A-Za-z0-9+/=]/g, '');
+  const unpadded = normalized.replace(/=+$/g, '');
+  const padded = unpadded + '='.repeat((4 - (unpadded.length % 4)) % 4);
   const binStr = typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('binary');
   const bytes = new Uint8Array(binStr.length);
   for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-  return new TextDecoder('utf-8').decode(bytes);
+  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 }
 
 function decodeImportHash(hashStr) {
   const h = String(hashStr || '');
-  if (h.startsWith('#import=')) return decodeBase64Utf8(decodeURIComponent(h.slice('#import='.length)));
-  if (h.startsWith('#import-text=')) return decodeURIComponent(h.slice('#import-text='.length));
+  if (h.startsWith('#import=')) {
+    const raw = h.slice('#import='.length);
+    let safe = raw;
+    try { safe = decodeURIComponent(raw); } catch (_) { safe = raw.replace(/%20/gi, '+').replace(/%2B/gi, '+').replace(/%2F/gi, '/').replace(/%3D/gi, '='); }
+    return decodeBase64Utf8(safe);
+  }
+  if (h.startsWith('#import-text=')) {
+    const raw = h.slice('#import-text='.length);
+    try { return decodeURIComponent(raw); } catch (_) { return raw; }
+  }
   return '';
 }
 
@@ -1899,6 +1914,7 @@ async function markAllRead() {
 
 function showUpdateBanner(message) {
   if (state.updateDismissed) return;
+  el.btnApplyUpdate.classList.remove('hidden');
   el.updateBannerText.textContent = message;
   el.updateBanner.classList.remove('hidden');
 }
@@ -2021,18 +2037,30 @@ function runShortcutSync() {
 async function checkUrlImport() {
   const h = window.location.hash || '';
   if (!h.startsWith('#import=') && !h.startsWith('#import-text=')) return;
+  const rawLen = h.length;
+  const showImportNotice = (msg) => {
+    el.btnApplyUpdate.classList.add('hidden');
+    el.updateBannerText.textContent = msg;
+    el.updateBanner.classList.remove('hidden');
+  };
   try {
     const decoded = decodeImportHash(h);
     history.replaceState(null, '', location.pathname + location.search);
-    if (!decoded) return;
+    if (!decoded) {
+      showImportNotice(`Kestirme verisi boş (${rawLen} kr).`);
+      return;
+    }
     const recs = parseImportText(decoded);
     if (recs.length > 0) {
-      await addRecords(recs, { fromSync: true });
+      const res = await addRecords(recs, { fromSync: true, silent: true });
       switchTab('chats');
-    } else showToast('Kestirmeden gelen veride geçerli kayıt yok.');
-  } catch (_) {
+      showToast(res.added > 0 ? `${res.added} yeni bildirim aktarıldı.` : `Güncel (${res.dupes} kayıt zaten vardı).`);
+    } else {
+      showImportNotice(`0 kayıt okundu (çözülen: ${decoded.length} kr).`);
+    }
+  } catch (err) {
     history.replaceState(null, '', location.pathname + location.search);
-    showToast('Kestirme verisi çözülemedi (Base64 kontrol et).');
+    showImportNotice(`İçe aktarma hatası: ${err && err.message ? err.message : 'Base64'}`);
   }
 }
 
