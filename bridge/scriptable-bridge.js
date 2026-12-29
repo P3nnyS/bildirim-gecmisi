@@ -26,7 +26,10 @@ async function syncLogs(wv, silent = false) {
   try {
     const src = findLog();
     if (src.error) {
-      await wv.evaluateJavaScript(`window.bgBridgeError && window.bgBridgeError(${JSON.stringify(src.error)})`, false);
+      await wv.evaluateJavaScript(
+        `if (typeof window.bgBridgeError === 'function') { window.bgBridgeError(${JSON.stringify(src.error)}); } 'ok';`,
+        false
+      );
       return;
     }
     try {
@@ -36,19 +39,25 @@ async function syncLogs(wv, silent = false) {
     } catch (_) {}
     const text = src.fm.readString(src.path) || '';
     const opts = JSON.stringify({ source: src.name, silentIfEmpty: silent });
-    await wv.evaluateJavaScript(
-      `(async () => {
-        const done = (v) => { if (typeof completion === 'function') completion(v); };
-        try {
-          for (let i = 0; i < 30 && typeof window.bgBridgeImport !== 'function'; i++) {
-            await new Promise((r) => setTimeout(r, 120));
-          }
-          if (typeof window.bgBridgeImport !== 'function') return done({ ok: false });
-          done(await window.bgBridgeImport(${JSON.stringify(text)}, ${opts}));
-        } catch (e) { done({ ok: false, err: String(e) }); }
-      })()`,
+    // WKWebView Promise döndürülürse "desteklenmeyen türde sonuç" hatası verir;
+    // bu yüzden en dıştaki ifade düz metin ('started') döner ve completion() içine string verilir.
+    const resStr = await wv.evaluateJavaScript(
+      `(function() {
+        const done = function(v) { if (typeof completion === 'function') completion(String(v)); };
+        (async function() {
+          try {
+            for (let i = 0; i < 30 && typeof window.bgBridgeImport !== 'function'; i++) {
+              await new Promise(function(r) { setTimeout(r, 120); });
+            }
+            if (typeof window.bgBridgeImport !== 'function') { done('no-hook'); return; }
+            const res = await window.bgBridgeImport(${JSON.stringify(text)}, ${opts});
+            done(JSON.stringify(res || { ok: true }));
+          } catch (e) { done('err:' + String(e)); }
+        })();
+      })(); 'started';`,
       true
     );
+    console.log('Senkron sonucu: ' + resStr);
   } catch (err) {
     console.log('SYNC ERROR: ' + err);
   } finally {
@@ -62,7 +71,7 @@ async function run() {
     try {
       const u = req && req.url ? String(req.url) : '';
       if (u.startsWith('bg-bridge://sync')) {
-        syncLogs(wv, false).catch((e) => console.log(e));
+        syncLogs(wv, false).catch((e) => console.log('SYNC CALL ERR: ' + e));
         return false;
       }
     } catch (_) {}
@@ -73,17 +82,19 @@ async function run() {
   await wv.loadURL(APP_URL);
 
   try {
-    const info = await wv.evaluateJavaScript('document.title + " | " + location.href + " | len:" + (document.body ? document.body.innerHTML.length : -1)', false);
+    const info = await wv.evaluateJavaScript(
+      `document.title + ' | ready:' + document.readyState + ' | bg:' + getComputedStyle(document.body).backgroundColor + ' | hook:' + typeof window.bgBridgeImport + ' | len:' + (document.body ? document.body.innerHTML.length : -1);`,
+      false
+    );
     console.log('Sayfa durumu: ' + info);
   } catch (e) {
     console.log('Kontrol hatası: ' + e);
   }
 
-  // WebView açıldıktan sonra köprüyü bağla ve logs.txt oku (beyaz ekran / yarış önlenir)
-  Timer.schedule(0.9, false, async () => {
+  Timer.schedule(0.8, false, async () => {
     try {
       await wv.evaluateJavaScript(
-        `window.bgIsScriptableBridge = true; window.dispatchEvent(new Event('bg-bridge-ready'));`,
+        `window.bgIsScriptableBridge = true; window.dispatchEvent(new Event('bg-bridge-ready')); 'ok';`,
         false
       );
       await syncLogs(wv, true);
