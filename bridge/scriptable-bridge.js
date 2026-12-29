@@ -39,8 +39,6 @@ async function syncLogs(wv, silent = false) {
     } catch (_) {}
     const text = src.fm.readString(src.path) || '';
     const opts = JSON.stringify({ source: src.name, silentIfEmpty: silent });
-    // WKWebView Promise döndürülürse "desteklenmeyen türde sonuç" hatası verir;
-    // bu yüzden en dıştaki ifade düz metin ('started') döner ve completion() içine string verilir.
     const resStr = await wv.evaluateJavaScript(
       `(function() {
         const done = function(v) { if (typeof completion === 'function') completion(String(v)); };
@@ -71,6 +69,7 @@ async function run() {
     try {
       const u = req && req.url ? String(req.url) : '';
       if (u.startsWith('bg-bridge://sync')) {
+        console.log('Güncelle tetiklendi');
         syncLogs(wv, false).catch((e) => console.log('SYNC CALL ERR: ' + e));
         return false;
       }
@@ -81,29 +80,17 @@ async function run() {
   console.log('Yükleniyor: ' + APP_URL);
   await wv.loadURL(APP_URL);
 
-  try {
-    const info = await wv.evaluateJavaScript(
-      `document.title + ' | ready:' + document.readyState + ' | bg:' + getComputedStyle(document.body).backgroundColor + ' | hook:' + typeof window.bgBridgeImport + ' | len:' + (document.body ? document.body.innerHTML.length : -1);`,
-      false
-    );
-    console.log('Sayfa durumu: ' + info);
-  } catch (e) {
-    console.log('Kontrol hatası: ' + e);
-  }
+  await wv.evaluateJavaScript(
+    `window.bgIsScriptableBridge = true; window.dispatchEvent(new Event('bg-bridge-ready')); 'ok';`,
+    false
+  );
 
-  Timer.schedule(0.8, false, async () => {
-    try {
-      await wv.evaluateJavaScript(
-        `window.bgIsScriptableBridge = true; window.dispatchEvent(new Event('bg-bridge-ready')); 'ok';`,
-        false
-      );
-      await syncLogs(wv, true);
-    } catch (e) {
-      console.log('Timer hatası: ' + e);
-    }
-  });
+  // Timer kullanmadan açılış öncesi temiz senkron (tekrar açma takılmalarını önler)
+  await syncLogs(wv, true);
 
+  console.log('Açılıyor...');
   await wv.present(true);
+  console.log('Kapatıldı.');
 }
 
 run()
@@ -115,4 +102,4 @@ run()
     a.addAction('Tamam');
     await a.presentAlert();
   })
-  .then(() => Script.complete());
+  .finally(() => Script.complete());
