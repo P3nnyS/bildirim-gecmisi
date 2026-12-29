@@ -271,7 +271,7 @@
                 </svg>
               </div>
               <div class="cell-body">
-                <div class="cell-title">Dosyadan güncelle (<code>inbox.jsonl</code> / <code>logs.txt</code>)</div>
+                <div class="cell-title">Dosyadan güncelle (<code>logs.txt</code> / <code>inbox.txt</code>)</div>
                 <div class="cell-sub" id="lastSyncText">Henüz dosya içe aktarılmadı</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
@@ -326,7 +326,7 @@
               </div>
               <div class="cell-body">
                 <div class="cell-title">Uygulama güncellemesini kontrol et</div>
-                <div class="cell-sub" id="appVersionSub">Mevcut sürüm: v0.4.0</div>
+                <div class="cell-sub" id="appVersionSub">Mevcut sürüm: v0.4.1</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
@@ -486,38 +486,36 @@
         <div class="section-group" id="iosGuideSection">
           <h2 class="section-label">iOS 27 Kestirmeler &amp; Köprü Rehberi</h2>
           <div class="guide-card">
-            <h3 class="guide-subhead">A) Otomatik Kayıt Kestirmesi (ISO 8601 + <code>inbox.jsonl</code>)</h3>
+            <h3 class="guide-subhead">A) Otomatik Kayıt Kestirmesi (ISO 8601 + <code>logs.txt</code>)</h3>
             <ol class="guide-steps">
-              <li><em>Kestirmeler → + → Otomasyon → Bildirim</em> seç. İstediğin uygulamaları işaretle. <strong>Otomasyon: Açık</strong>, <strong>Bildir: Kapalı</strong>.</li>
-              <li><strong>Sözlük</strong> işlemi ekle. <em>Tarih değişkenine dokunup <strong>Tarih Biçimi → Özel</strong>: <code>yyyy-MM-dd'T'HH:mm:ssZZZZZ</code> seç!</em> (Tekrar/kayıp sorununu kökten çözer.)
+              <li><em>Kestirmeler → + → Otomasyon → Bildirim</em> seç. İstediğin uygulamaları işaretle. <strong>Anında Çalıştır</strong>, <strong>Bildir: Kapalı</strong>.</li>
+              <li><strong>Sözlük</strong> işlemi ekle. <em><code>date</code> içindeki mavi <strong>Tarih</strong> etiketine dokunup <strong>Tarih Biçimi: ISO 8601</strong> ve <strong>ISO 8601 Saati: Açık</strong> seç!</em>
                 <div class="kv-grid">
-                  <span><code>app</code></span><span>Bildirim → Uygulama → <strong>Paket Tanıtıcısı</strong></span>
-                  <span><code>name</code></span><span>Bildirim → Uygulama</span>
+                  <span><code>app</code></span><span>Bildirim → <strong>Uygulama</strong></span>
+                  <span><code>name</code></span><span>Bildirim → <strong>Uygulama</strong></span>
                   <span><code>title</code></span><span>Bildirim → <strong>Başlık</strong></span>
                   <span><code>subtitle</code></span><span>Bildirim → <strong>Alt Başlık</strong></span>
                   <span><code>body</code></span><span>Bildirim → <strong>Gövde</strong></span>
-                  <span><code>date</code></span><span>Bildirim → <strong>Tarih</strong> (Özel ISO 8601)</span>
+                  <span><code>date</code></span><span>Bildirim → <strong>Tarih</strong> (<em>ISO 8601 + Saati</em>)</span>
                 </div>
               </li>
-              <li><strong>Metin Dosyasına Ekle</strong> ekle → <strong>Sözlük</strong> çıktısını bağla → <strong>iPhone’umda → BildirimGecmisi → <code>inbox.jsonl</code></strong> (<em>Yeni Satır Yap</em> açık).</li>
+              <li><strong>Metin Dosyasına Ekle</strong> ekle. Türkçe iOS 27’de doğru sıra: <strong><code>[Bildirim Geçmişi klasörü]</code> → <code>Sonuna Ekle</code> : <code>[Sözlük]</code></strong>, <strong>Dosya Yolu: <code>logs.txt</code></strong>, <strong>Yeni Satır Yap: Açık</strong>.</li>
               <li>Alt <strong>ⓘ → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver</strong> aç.</li>
             </ol>
 
-            <h3 class="guide-subhead">B) Önerilen: Pano Senkronu (PWA’dan Çıkmadan)</h3>
-            <p class="guide-intro">Safari / Ana Ekran PWA veritabanı bölünmesini sıfırlar.</p>
+            <h3 class="guide-subhead">B) Önerilen (%100 Yerel): Scriptable Canlı Köprüsü</h3>
+            <p class="guide-intro">Başka uygulamaya atmadan, dosya seçtirmeden ve sunucu olmadan çalışır.</p>
             <ol class="guide-steps">
-              <li>Kestirme: <strong>Dosya Al</strong> (<code>inbox.jsonl</code>) → <strong>Panoya Kopyala</strong> → isteğe bağlı <code>inbox.jsonl</code>’i arşivleyip boşalt.</li>
-              <li>Yukarıda <strong>Güncelle düğmesi modu → Pano (PWA)</strong> seç.</li>
-              <li>Ana ekran ikonundan uygulamayı açıp <strong>Panodan Al</strong>’a dokun!</li>
+              <li>App Store’dan ücretsiz <strong>Scriptable</strong> uygulamasını kur.</li>
+              <li>Repodaki <code>bridge/scriptable-bridge.js</code> kodunu yeni bir scripte yapıştır (adı: <strong>Bildirim Geçmişi</strong>).</li>
+              <li>Scriptable → <strong>Ayarlar → File Bookmarks → +</strong> ile <strong><code>BildirimGecmisi</code></strong> adında <em>iPhone’umda → Bildirim Geçmişi</em> klasörünü (veya <code>logs.txt</code>) ekle.</li>
+              <li>Artık Scriptable üzerinden açtığında ve içeride <strong>Güncelle</strong>ye bastığında <code>logs.txt</code> ekrandan çıkmadan canlı okunur (dosya <strong>silinmez</strong>).</li>
             </ol>
 
-            <h3 class="guide-subhead">C) Alternatif: URL Kestirmesi (<code>#import=</code>)</h3>
+            <h3 class="guide-subhead">C) Alternatif: Pano (PWA) veya URL Kestirmesi</h3>
             <ol class="guide-steps">
-              <li><strong>Dosya Al</strong> → <code>iPhone’umda/BildirimGecmisi/inbox.jsonl</code></li>
-              <li><strong>Metni Böl</strong> (<em>Satırlar</em>) → <strong>Son N Öğeyi Al</strong> (ör. 80).</li>
-              <li><strong>Metni Birleştir</strong> (<em>Yeni Satırlar</em>) — <em>çok kritik: bu adım unutulursa liste bozulur!</em></li>
-              <li><strong>Base64 Kodla</strong> → <em>Satır Sonları: Yok</em>.</li>
-              <li><strong>Metin</strong> işlemi:
+              <li><strong>Pano (PWA):</strong> Kestirme <em>Dosya Al</em> (<code>logs.txt</code>) → <em>Panoya Kopyala</em>; uygulamada <strong>Pano (PWA)</strong> modunu seç.</li>
+              <li><strong>URL (<code>#import=</code>):</strong> <em>Dosya Al</em> → <em>Metni Böl (Satırlar)</em> → <em>Son N Öğeyi Al</em> → <strong>Metni Birleştir (Yeni Satırlar)</strong> → <em>Base64 Kodla (Satır Sonları: Yok)</em> → <em>URL’yi Aç</em>:
                 <div class="template-box">
                   <div class="template-head">
                     <span>URL şablonu</span>
@@ -526,11 +524,7 @@
                   <pre class="template-code" id="importUrlTemplate">https://p3nnys.github.io/bildirim-gecmisi/#import=[Base64]</pre>
                 </div>
               </li>
-              <li><strong>URL’yi Aç</strong> işlemi ekle → üstteki Metin’i bağla. (<code>#import-gz=</code> gzip sıkıştırma da desteklenir.)</li>
             </ol>
-
-            <h3 class="guide-subhead">D) İleri Düzey: Scriptable Köprüsü (Sıfır Dokunuş)</h3>
-            <p class="guide-intro">App Store’daki ücretsiz <strong>Scriptable</strong> ile repodaki <code>bridge/scriptable-bridge.js</code> dosyasını kurduğunda uygulama her açıldığında <code>inbox.jsonl</code> dosyasını doğrudan okuyup aktarır ve temizler — URL limiti ve Safari bölünmesi tamamen ortadan kalkar.</p>
 
             <div class="caveat-box">
               <strong>Bilinen iOS 27 sınırları (dürüst özet):</strong>
@@ -545,7 +539,7 @@
 
         <div class="section-group">
           <div class="privacy-footer">
-            <strong>Bildirim Geçmişi v0.4.0 · %100 Yerel · Sıfır İzleyici</strong>
+            <strong>Bildirim Geçmişi v0.4.1 · %100 Yerel · Sıfır İzleyici</strong>
             <span>Hiçbir bildirim cihazından dışarı çıkmaz.</span>
             <span class="version-line" id="swStatus">Çevrimdışı önbellek hazırlanıyor…</span>
           </div>
@@ -622,7 +616,7 @@
       <div class="sheet-menu">
         <button type="button" class="primary-btn full-btn" id="btnClipboardFromSheet">Panodan Tek Dokunuşla Al (Önerilen)</button>
         <button type="button" class="secondary-btn full-btn" id="btnRunShortcutSync">URL Kestirmesi ile Güncelle</button>
-        <button type="button" class="secondary-btn full-btn" id="btnPickFileFromSheet">Dosyadan seç (inbox.jsonl / logs.txt)</button>
+        <button type="button" class="secondary-btn full-btn" id="btnPickFileFromSheet">Dosyadan seç (logs.txt / inbox.txt)</button>
         <button type="button" class="secondary-btn full-btn" id="btnPasteFromSheet">Metin / JSON yapıştır</button>
       </div>
     </div>

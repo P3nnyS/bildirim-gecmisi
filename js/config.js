@@ -1,6 +1,6 @@
-/* Bildirim Geçmişi v0.4.0 — Uygulama sabitleri, yerel SVG ikonları ve bilinen uygulamalar */
+/* Bildirim Geçmişi v0.4.1 — Uygulama sabitleri, yerel SVG ikonları ve bilinen uygulamalar */
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 export const DB_NAME = 'bildirim_gecmisi_v1';
 export const DB_VERSION = 1;
 export const STORE_NOTIFS = 'notifications';

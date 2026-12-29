@@ -1,5 +1,5 @@
-/* Bildirim Geçmişi v0.4.0 — Kontrollü waiting + SKIP_WAITING + Modüler Çevrimdışı Önbellek */
-const CACHE_NAME = 'bildirim-gecmisi-v6';
+/* Bildirim Geçmişi v0.4.1 — Kontrollü waiting + SKIP_WAITING + Modüler Çevrimdışı Önbellek */
+const CACHE_NAME = 'bildirim-gecmisi-v7';
 const ASSETS = [
   './',
   './index.html',

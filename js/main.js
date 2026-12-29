@@ -82,6 +82,7 @@ const state = {
   syncMode: 'file', // 'file' | 'shortcut-url' | 'shortcut-clipboard'
   lastSyncAt: 0,
   storagePersisted: null, // true | false | null
+  isScriptableBridge: Boolean(window.bgIsScriptableBridge),
 
   // Güvenlik / PIN / AES-GCM
   pinMeta: null, // { version: 2, salt, checkToken, iterations }
@@ -1073,8 +1074,13 @@ function renderHeader() {
     'shortcut-url': 'Kestirme ile güncelle',
     'shortcut-clipboard': 'Panodan bildirimleri al'
   };
-  el.updateBtnLabel.textContent = labelMap[state.syncMode] || 'Güncelle';
-  el.btnQuickImport.setAttribute('aria-label', ariaMap[state.syncMode] || 'Bildirimleri güncelle');
+  if (state.isScriptableBridge) {
+    el.updateBtnLabel.textContent = 'Güncelle';
+    el.btnQuickImport.setAttribute('aria-label', 'Yerel logs.txt dosyasından canlı güncelle');
+  } else {
+    el.updateBtnLabel.textContent = labelMap[state.syncMode] || 'Güncelle';
+    el.btnQuickImport.setAttribute('aria-label', ariaMap[state.syncMode] || 'Bildirimleri güncelle');
+  }
 
   if (inChat) {
     const msgs = state.records.filter((r) => r._chatKey === state.activeChatKey && !(state.hideSummary && r._isSummary));
@@ -1106,7 +1112,7 @@ function renderHeader() {
     el.pageTitle.textContent = 'Sohbetler';
     el.pageSubtitle.textContent = visible.length
       ? `${unread > 0 ? `${unread} yeni · ` : ''}${visible.length} mesaj${syncPart}`
-      : '%100 yerel · Cihaz içi arşiv';
+      : (state.isScriptableBridge ? 'Yerel köprü bağlı · logs.txt' : '%100 yerel · Cihaz içi arşiv');
     el.searchWrap.classList.remove('hidden');
     el.filterBar.classList.remove('hidden');
   } else if (state.activeTab === 'timeline') {
@@ -1122,7 +1128,7 @@ function renderHeader() {
     el.filterBar.classList.add('hidden');
   } else {
     el.pageTitle.textContent = 'Kurulum';
-    el.pageSubtitle.textContent = 'Senkron, güvenlik, filtre ve rehber';
+    el.pageSubtitle.textContent = state.isScriptableBridge ? 'Yerel köprü · %100 cihaz içi' : 'Senkron, güvenlik ve rehber';
     el.searchWrap.classList.add('hidden');
     el.filterBar.classList.add('hidden');
   }
@@ -1295,7 +1301,16 @@ function runShortcutByName() {
   window.location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(state.shortcutName)}`;
 }
 
+function triggerScriptableBridgeSync() {
+  // Scriptable WebView shouldAllowRequest bu özel yönlendirmeyi yakalayıp sayfadan çıkmadan logs.txt okur
+  window.location.href = 'bg-bridge://sync';
+}
+
 function handleQuickUpdateClick() {
+  if (state.isScriptableBridge) {
+    triggerScriptableBridgeSync();
+    return;
+  }
   if (state.syncMode === 'shortcut-clipboard') {
     importFromClipboard();
     return;
@@ -1307,9 +1322,9 @@ function handleQuickUpdateClick() {
   el.fileInput.click();
 }
 
-async function processDecodedImportText(decoded, sourceLabel = 'Kestirme') {
-  if (!decoded) {
-    showImportNotice(`${sourceLabel} verisi boş.`);
+async function processDecodedImportText(decoded, sourceLabel = 'Kestirme', { silentIfEmpty = false } = {}) {
+  if (!decoded || !String(decoded).trim()) {
+    if (!silentIfEmpty) showToast(`${sourceLabel} şu an boş.`);
     return { ok: false, added: 0, dupes: 0, skippedLines: 0 };
   }
   const parsed = parseImportDetailed(decoded);
@@ -1319,12 +1334,18 @@ async function processDecodedImportText(decoded, sourceLabel = 'Kestirme') {
       silent: true,
       skippedLines: parsed.skippedLines
     });
-    if (state.activeTab === 'setup') switchTab('chats');
-    const skipTxt = parsed.skippedLines > 0 ? ` · ${parsed.skippedLines} bozuk satır atlandı` : '';
-    showToast(res.added > 0 ? `${res.added} yeni bildirim aktarıldı${skipTxt}.` : `Güncel (${res.dupes} kayıt zaten vardı)${skipTxt}.`);
+    if (state.activeTab === 'setup' && res.added > 0) switchTab('chats');
+    const skipTxt = parsed.skippedLines > 0 ? ` · ${parsed.skippedLines} boş/bozuk satır atlandı` : '';
+    if (res.added > 0) {
+      showToast(`${res.added} yeni bildirim aktarıldı${skipTxt}.`);
+    } else if (!silentIfEmpty) {
+      showToast(`Güncel — yeni kayıt yok (${res.dupes} mevcut)${skipTxt}.`);
+    }
     return { ok: true, ...res };
   }
-  showImportNotice(`0 kayıt okundu (${decoded.length} kr, ${parsed.skippedLines} satır atlandı).`);
+  if (!silentIfEmpty) {
+    showImportNotice(`0 kayıt okundu (${decoded.length} kr, ${parsed.skippedLines} satır atlandı).`);
+  }
   return { ok: false, added: 0, dupes: 0, skippedLines: parsed.skippedLines };
 }
 
@@ -1333,7 +1354,7 @@ async function flushPendingImports() {
   const queue = state.pendingImports.splice(0, state.pendingImports.length);
   for (const item of queue) {
     if (item.kind === 'raw') {
-      await processDecodedImportText(item.payload, 'Köprü');
+      await processDecodedImportText(item.payload, item.source || 'Köprü', { silentIfEmpty: Boolean(item.silentIfEmpty) });
     } else if (item.kind === 'hash') {
       try {
         const decoded = await decodeImportHash(item.payload);
@@ -1369,14 +1390,25 @@ async function checkUrlImport() {
   }
 }
 
-// Scriptable köprüsü (bridge/scriptable-bridge.js) için güvenli içe aktarım kancası
-window.bgBridgeImport = async (rawText) => {
+// Scriptable köprüsü (bridge/scriptable-bridge.js) için canlı yerel içe aktarım kancaları
+window.bgBridgeImport = async (rawText, opts = {}) => {
+  const source = opts && opts.source ? String(opts.source) : 'logs.txt';
+  const silentIfEmpty = Boolean(opts && opts.silentIfEmpty);
   if (state.locked) {
-    state.pendingImports.push({ kind: 'raw', payload: String(rawText || '') });
+    state.pendingImports.push({ kind: 'raw', payload: String(rawText || ''), source, silentIfEmpty });
     return { ok: true, locked: true, queued: true };
   }
-  return await processDecodedImportText(String(rawText || ''), 'Scriptable');
+  return await processDecodedImportText(String(rawText || ''), source, { silentIfEmpty });
 };
+
+window.bgBridgeError = (message) => {
+  if (message) showToast(String(message));
+};
+
+window.addEventListener('bg-bridge-ready', () => {
+  state.isScriptableBridge = true;
+  if (!state.locked) renderHeader();
+});
 
 // --- Detay / Alias / Engel / Dışa Aktarma ---
 
