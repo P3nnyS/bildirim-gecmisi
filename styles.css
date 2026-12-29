@@ -1,4 +1,4 @@
-/* Bildirim Geçmişi v0.3.0 — Sabit üst/alt çubuk, OLED saf siyah, sıfır blur */
+/* Bildirim Geçmişi v0.4.0 — Sabit üst/alt çubuk, OLED saf siyah, sıfır blur, jest & filtre stilleri */
 
 :root {
   --bg: #000000;
@@ -439,7 +439,7 @@ code {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding: 12px 16px 26px;
+  padding: 12px 16px 84px;
 }
 
 .app-main.in-chat {
@@ -1945,6 +1945,282 @@ code {
   .sheet {
     border-radius: var(--radius-lg);
     border: 0.5px solid var(--border-strong);
+  }
+}
+
+/* v0.4.0 — Gizlilik perdesi, kilitli kabuk, bölünmüş güncelleme düğmesi, tarih paneli, arama vurgusu ve jestler */
+.privacy-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--bg);
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-shell.is-locked {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.update-pill-group {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 999px;
+  border: 0.5px solid rgba(10, 132, 255, 0.35);
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.update-pill-group .update-pill-btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 9px 0 11px;
+}
+
+.update-pill-more {
+  width: 28px;
+  border: none;
+  border-left: 0.5px solid rgba(10, 132, 255, 0.28);
+  background: transparent;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.update-pill-more:active {
+  background: rgba(10, 132, 255, 0.14);
+}
+
+/* Açılır tarih aralığı paneli */
+.date-filter-panel {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.date-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.date-inputs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.date-field span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.date-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 0.5px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] .date-input {
+  color-scheme: light;
+}
+
+.date-clear-btn {
+  height: 34px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+/* Arama sonucu vurgulama */
+.search-hl {
+  background: rgba(255, 214, 10, 0.28);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+:root[data-theme="light"] .search-hl {
+  background: rgba(255, 204, 0, 0.45);
+}
+
+/* Sohbet içi eski mesajları yükle */
+.load-older-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 6px;
+}
+
+.load-older-btn {
+  border: 0.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.load-older-btn:active {
+  background: var(--surface-pressed);
+}
+
+/* Kenardan kaydırarak geri dönüş */
+.swipe-back-dragging {
+  will-change: transform, opacity;
+  transition: none !important;
+}
+
+/* Satır içi sola kaydırma aksiyonları */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.swipe-row + .swipe-row {
+  border-top: 0.5px solid var(--border);
+}
+
+.swipe-row > .chat-row,
+.swipe-row > .notif-row {
+  position: relative;
+  z-index: 2;
+  background: var(--surface);
+  border-top: none !important;
+  transition: transform 0.18s ease-out;
+  touch-action: pan-y;
+}
+
+.swipe-row.is-dragging > .chat-row,
+.swipe-row.is-dragging > .notif-row {
+  transition: none;
+}
+
+.swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+}
+
+.swipe-action-btn {
+  width: 62px;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.swipe-action-btn.act-green { background: #248a3d; }
+.swipe-action-btn.act-blue { background: #0a84ff; }
+.swipe-action-btn.act-amber { background: #b25e00; }
+.swipe-action-btn.act-danger { background: #d70015; }
+
+/* Uygulamalar sekmesinde ikincil toplam etiketi */
+.total-sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+/* Depolama kalıcılığı bildirimi */
+.storage-note {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.storage-note.is-ok {
+  color: var(--green);
+  border-color: rgba(48, 209, 88, 0.3);
+}
+
+/* PIN sıfırlama bağlantısı */
+.pin-reset-link {
+  margin-top: 18px;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+}
+
+/* Dar ekranlarda (iPhone 375–430px) başlıkların kesilmesini önler */
+@media (max-width: 440px) {
+  .app-header {
+    padding-inline: 12px;
+  }
+  .header-row {
+    gap: 8px;
+  }
+  .header-actions {
+    gap: 5px;
+  }
+  .page-title {
+    font-size: 21px;
+  }
+  .page-title.chat-mode {
+    font-size: 16.5px;
+  }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .update-pill-group .update-pill-btn {
+    height: 32px;
+    padding: 0 7px 0 9px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .update-pill-more {
+    width: 24px;
+  }
+  .filter-bar {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  .app-main {
+    padding-inline: 12px;
   }
 }
 

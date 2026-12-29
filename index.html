@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Bildirim Geçmişi — Yerel iOS Bildirim Arşivi</title>
-  <meta name="description" content="iPhone için %100 yerel, sohbet bazlı gruplamalı, sıfır arka plan yükü ve maksimum pil optimizasyonuyla çalışan bildirim geçmişi uygulaması.">
+  <meta name="description" content="iPhone için %100 yerel, AES-256-GCM şifreli PIN korumalı, sohbet bazlı gruplamalı ve pil dostu bildirim geçmişi uygulaması.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#000000" id="metaThemeColor">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,11 +18,19 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <!-- Gizlilik Perdesi: PIN açıkken uygulama değiştiricide içeriği gizler -->
+  <div class="privacy-shield hidden" id="privacyShield" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="11" width="16" height="10" rx="2"/>
+      <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+    </svg>
+  </div>
+
   <!-- Sabit görünüm kabuğu: iOS PWA'da kaydırırken üst/alt çubuk ASLA kaybolmaz -->
   <div class="app-shell" id="appShell">
     <!-- Üst Başlık ve Arama (her zaman sabit) -->
     <header class="app-header" id="appHeader">
-      <!-- Yeni Sürüm Bildirim Şeridi -->
+      <!-- Yeni Sürüm / İçe Aktarma Bildirim Şeridi -->
       <div class="update-banner hidden" id="updateBanner" role="status">
         <span class="update-banner-text" id="updateBannerText">Yeni sürüm hazır!</span>
         <div class="update-banner-actions">
@@ -45,17 +53,30 @@
           </div>
         </div>
         <div class="header-actions" id="headerActions">
-          <button type="button" class="update-pill-btn" id="btnQuickImport" aria-label="Bildirimleri güncelle">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-              <polyline points="21 3 21 9 15 9"/>
+          <div class="update-pill-group">
+            <button type="button" class="update-pill-btn" id="btnQuickImport" aria-label="Bildirimleri güncelle">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <polyline points="21 3 21 9 15 9"/>
+              </svg>
+              <span id="updateBtnLabel">Güncelle</span>
+            </button>
+            <button type="button" class="update-pill-more" id="btnOpenUpdateMenu" aria-label="Diğer güncelleme yöntemleri" title="Güncelleme Yöntemleri">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+          </div>
+          <button type="button" class="icon-btn hidden" id="btnLockNow" aria-label="Uygulamayı kilitle" title="Şimdi Kilitle">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2"/>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
             </svg>
-            <span id="updateBtnLabel">Güncelle</span>
           </button>
           <button type="button" class="icon-btn" id="btnThemeToggle" aria-label="Tema değiştir" title="Tema Değiştir">
             <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41 1.41M19.07 4.93l1.41 1.41"/>
             </svg>
             <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
@@ -101,7 +122,28 @@
           <button type="button" class="chip" data-cat="otp">Kodlar</button>
           <button type="button" class="chip" data-cat="links">Linkler</button>
           <button type="button" class="chip" data-cat="media">Medya</button>
-          <button type="button" class="chip" data-cat="today">Bugün</button>
+          <button type="button" class="chip" id="btnDateFilterChip">Tarih ▾</button>
+        </div>
+      </div>
+
+      <!-- Açılır Tarih Aralığı Paneli -->
+      <div class="date-filter-panel hidden" id="dateFilterPanel" role="region" aria-label="Tarih aralığı filtresi">
+        <div class="date-presets">
+          <button type="button" class="chip active" data-date-preset="all">Tümü</button>
+          <button type="button" class="chip" data-date-preset="today">Bugün</button>
+          <button type="button" class="chip" data-date-preset="7d">Son 7 gün</button>
+          <button type="button" class="chip" data-date-preset="30d">Son 30 gün</button>
+        </div>
+        <div class="date-inputs-row">
+          <label class="date-field">
+            <span>Başlangıç</span>
+            <input type="date" id="dateFromInput" class="date-input">
+          </label>
+          <label class="date-field">
+            <span>Bitiş</span>
+            <input type="date" id="dateToInput" class="date-input">
+          </label>
+          <button type="button" class="text-btn date-clear-btn" id="btnClearDateFilter">Temizle</button>
         </div>
       </div>
     </header>
@@ -128,11 +170,11 @@
             </svg>
           </div>
           <h2 class="empty-title" id="emptyChatsTitle">Henüz sohbet yok</h2>
-          <p class="empty-desc" id="emptyChatsDesc">Üstteki <strong>Güncelle</strong> butonuna dokunup <code>logs.txt</code> dosyanı ekle; tüm grup ve birebir mesajların sohbet sohbet toplanır.</p>
+          <p class="empty-desc" id="emptyChatsDesc">Üstteki <strong>Güncelle</strong> butonuna dokunup kayıtlarını ekle; tüm grup ve birebir mesajların sohbet sohbet toplanır.</p>
           <div class="empty-actions">
-            <button type="button" class="primary-btn" id="btnEmptyImport">logs.txt ile Güncelle</button>
+            <button type="button" class="primary-btn" id="btnEmptyImport">Kayıtları Güncelle</button>
             <button type="button" class="secondary-btn" id="btnEmptyDemo">Örnek Veriyi Gör</button>
-            <button type="button" class="text-btn" id="btnEmptyGuide">Tek dokunuş kestirme kurulumu →</button>
+            <button type="button" class="text-btn" id="btnEmptyGuide">iOS 27 kurulum ve köprü rehberi →</button>
           </div>
         </div>
       </section>
@@ -160,7 +202,7 @@
             </svg>
           </div>
           <h2 class="empty-title" id="emptyTitle">Eşleşen bildirim yok</h2>
-          <p class="empty-desc" id="emptyDesc">Arama veya filtreyi temizleyebilir ya da üstten Güncelle ile yeni kayıtları çekebilirsin.</p>
+          <p class="empty-desc" id="emptyDesc">Arama, tarih aralığı veya filtreyi temizleyebilir ya da üstten Güncelle ile yeni kayıtları çekebilirsin.</p>
           <div class="empty-actions">
             <button type="button" class="primary-btn" id="btnTimelineImport">Güncelle</button>
           </div>
@@ -181,9 +223,9 @@
             </svg>
           </div>
           <h2 class="empty-title">Uygulama özeti boş</h2>
-          <p class="empty-desc">Bildirim kaydı eklendiğinde uygulama uygulama toplam sayı, sohbet sayısı ve okunmamışlar burada toplanır.</p>
+          <p class="empty-desc">Bildirim kaydı eklendiğinde uygulama uygulama toplam sayı, sohbet sayısı ve bugünkü adetler burada toplanır.</p>
           <div class="empty-actions">
-            <button type="button" class="primary-btn" id="btnAppsEmptyImport">logs.txt ile Güncelle</button>
+            <button type="button" class="primary-btn" id="btnAppsEmptyImport">Kayıtları Güncelle</button>
           </div>
         </div>
       </section>
@@ -194,6 +236,33 @@
         <div class="section-group">
           <h2 class="section-label">Güncelleme ve Senkronizasyon</h2>
           <div class="grouped-card">
+            <div class="cell-row">
+              <div class="cell-body">
+                <label class="cell-title" for="syncModeSelect">Üstteki <strong>Güncelle</strong> düğmesi modu</label>
+                <div class="cell-sub">Pano modu Ana Ekran PWA’dan hiç çıkmadan çalışır</div>
+              </div>
+              <select id="syncModeSelect" class="ios-select">
+                <option value="file">Dosya Seç</option>
+                <option value="shortcut-clipboard">Pano (PWA)</option>
+                <option value="shortcut-url">URL Kestirme</option>
+              </select>
+            </div>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn" id="btnImportClipboard">
+              <div class="cell-icon tone-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="8" y="2" width="8" height="4" rx="1"/>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                  <path d="M9 14l2 2 4-4"/>
+                </svg>
+              </div>
+              <div class="cell-body">
+                <div class="cell-title">Panodan tek dokunuşla al</div>
+                <div class="cell-sub">Safari’ye geçmeden doğrudan PWA içine aktarır</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-divider"></div>
             <button type="button" class="cell-btn" id="btnImportFile">
               <div class="cell-icon tone-blue" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -202,7 +271,7 @@
                 </svg>
               </div>
               <div class="cell-body">
-                <div class="cell-title">Kayıt dosyasından güncelle (<code>logs.txt</code>)</div>
+                <div class="cell-title">Dosyadan güncelle (<code>inbox.jsonl</code> / <code>logs.txt</code>)</div>
                 <div class="cell-sub" id="lastSyncText">Henüz dosya içe aktarılmadı</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
@@ -217,15 +286,28 @@
               </div>
               <div class="cell-body">
                 <div class="cell-title">Metin veya JSON yapıştır</div>
-                <div class="cell-sub">Panodaki kayıtları anında sohbetlere ekle</div>
+                <div class="cell-sub">Bozuk satırlar otomatik atlanarak içe aktarılır</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
             <div class="cell-divider"></div>
-            <div class="cell-col">
+            <button type="button" class="cell-btn" id="btnOpenMoreSync">
+              <div class="cell-icon tone-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+                </svg>
+              </div>
+              <div class="cell-body">
+                <div class="cell-title">Tüm güncelleme seçeneklerini aç</div>
+                <div class="cell-sub">Kestirme, pano, dosya veya yapıştır menüsü</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-divider"></div>
+            <div class="cell-col" id="shortcutFieldWrap">
               <div class="cell-body">
                 <label class="cell-title" for="shortcutNameInput">Tek Dokunuşla Güncelleme Kestirmesi</label>
-                <div class="cell-sub">Kestirme adını kaydedersen üstteki <strong>Güncelle</strong> tuşu dosya seçtirmeden doğrudan çalıştırır.</div>
+                <div class="cell-sub">URL Kestirme modunda üstteki <strong>Güncelle</strong> düğmesi doğrudan bu kestirmeyi çalıştırır.</div>
               </div>
               <div class="inline-field-row">
                 <input type="text" id="shortcutNameInput" class="ios-input" maxlength="60" placeholder="Örn: Bildirimleri Aç">
@@ -244,7 +326,7 @@
               </div>
               <div class="cell-body">
                 <div class="cell-title">Uygulama güncellemesini kontrol et</div>
-                <div class="cell-sub" id="appVersionSub">Mevcut sürüm: v0.3.2</div>
+                <div class="cell-sub" id="appVersionSub">Mevcut sürüm: v0.4.0</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
@@ -257,19 +339,19 @@
               </div>
               <div class="cell-body">
                 <div class="cell-title">Örnek sohbetleri yükle</div>
-                <div class="cell-sub">Grup sohbeti, medya kartı, OTP ve linkleri test et</div>
+                <div class="cell-sub">Grup sohbeti, medya kartı, tireli OTP ve linkleri test et</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
           </div>
           <p class="ios-honesty-note">
-            <strong>iOS’taki sınır:</strong> Apple, web uygulamalarının (PWA) arka planda <code>logs.txt</code> dosyasını kendi kendine okumasına izin vermez. Aşağıdaki <strong>“Bildirimleri Aç”</strong> kestirmesini 1 kere kurarsan <strong>Güncelle</strong> tuşu hiç dosya seçmeden yeni kayıtları çeker.
+            <strong>Önemli iOS notu:</strong> Kestirme <em>URL’yi Aç</em> ile çalıştırılırsa iOS veriyi Ana Ekran PWA’sı yerine <strong>Safari’de</strong> açabilir (veritabanları ayrıdır). Bu bölünmeyi sıfırlamak için <strong>Pano (PWA)</strong> modunu veya ücretsiz <strong>Scriptable köprüsünü</strong> kullanabilirsin.
           </p>
         </div>
 
-        <!-- Filtre & Gizlilik -->
+        <!-- Filtre & Güvenlik -->
         <div class="section-group">
-          <h2 class="section-label">Görünüm, Filtre ve Gizlilik</h2>
+          <h2 class="section-label">Görünüm, Filtre ve Güvenlik</h2>
           <div class="grouped-card">
             <div class="cell-row">
               <div class="cell-body">
@@ -290,10 +372,30 @@
             <button type="button" class="cell-btn" id="btnTogglePin">
               <div class="cell-body">
                 <div class="cell-title" id="pinSettingTitle">Uygulama kilidi (4 haneli PIN)</div>
-                <div class="cell-sub" id="pinSettingSub">Kapalı — yerel SHA-256 koruması</div>
+                <div class="cell-sub" id="pinSettingSub">Kapalı — yerel PBKDF2 + AES-256-GCM</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
+            <div class="cell-divider"></div>
+            <button type="button" class="cell-btn hidden" id="btnChangePin">
+              <div class="cell-body">
+                <div class="cell-title">PIN kodunu değiştir</div>
+                <div class="cell-sub">Tüm arşivi yeni anahtarla yeniden şifreler</div>
+              </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="cell-row">
+              <div class="cell-body">
+                <label class="cell-title" for="autoLockSelect">Arka planda otomatik kilit</label>
+                <div class="cell-sub">PIN açıkken uygulama gizlendiğinde devreye girer</div>
+              </div>
+              <select id="autoLockSelect" class="ios-select">
+                <option value="0">Hemen</option>
+                <option value="60" selected>1 dk</option>
+                <option value="300">5 dk</option>
+                <option value="-1">Kapalı</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -314,9 +416,10 @@
               <div class="stat-label">Yerel boyut</div>
             </div>
           </div>
+          <div class="storage-note" id="storagePersistNote">Kalıcı depolama durumu kontrol ediliyor…</div>
           <div class="stats-mini-row" id="statTopApps"></div>
           <div class="opt-note">
-            <strong>Pil / CPU / GPU:</strong> Sıfır arka plan servisi, sıfır zamanlayıcı, sıfır dış ağ isteği ve OLED saf siyah tema. Sürüm kontrolü yalnızca açılışta tek bir küçük yerel dosyayı (<code>version.json</code>) okur.
+            <strong>Pil / CPU / GPU:</strong> Sıfır arka plan servisi, sıfır polling, sıfır dış ağ isteği, modüler ES yapısı, sohbet içi sayfalama (50’şerli) ve OLED saf siyah tema.
           </div>
         </div>
 
@@ -349,8 +452,8 @@
             <div class="cell-divider"></div>
             <button type="button" class="cell-btn" id="btnExportJson">
               <div class="cell-body">
-                <div class="cell-title">JSON yedek indir</div>
-                <div class="cell-sub">Mesajlar, yıldızlar, sabitlemeler, özel adlar ve engeller dahil</div>
+                <div class="cell-title">JSON yedek paylaş / indir</div>
+                <div class="cell-sub">Mesajlar, ayarlar, yıldızlar, sabitlemeler ve engeller dahil</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
@@ -381,31 +484,38 @@
 
         <!-- iOS 27 Kestirmeler Rehberi -->
         <div class="section-group" id="iosGuideSection">
-          <h2 class="section-label">iOS 27 Kestirmeler Rehberi</h2>
+          <h2 class="section-label">iOS 27 Kestirmeler &amp; Köprü Rehberi</h2>
           <div class="guide-card">
-            <h3 class="guide-subhead">A) Otomatik Kayıt Kestirmesi (Arka Planda)</h3>
+            <h3 class="guide-subhead">A) Otomatik Kayıt Kestirmesi (ISO 8601 + <code>inbox.jsonl</code>)</h3>
             <ol class="guide-steps">
               <li><em>Kestirmeler → + → Otomasyon → Bildirim</em> seç. İstediğin uygulamaları işaretle. <strong>Otomasyon: Açık</strong>, <strong>Bildir: Kapalı</strong>.</li>
-              <li><strong>Sözlük</strong> işlemi ekle. <em>Sol taraf düz yazı, sağ taraf mavi Bildirim değişkeni:</em>
+              <li><strong>Sözlük</strong> işlemi ekle. <em>Tarih değişkenine dokunup <strong>Tarih Biçimi → Özel</strong>: <code>yyyy-MM-dd'T'HH:mm:ssZZZZZ</code> seç!</em> (Tekrar/kayıp sorununu kökten çözer.)
                 <div class="kv-grid">
                   <span><code>app</code></span><span>Bildirim → Uygulama → <strong>Paket Tanıtıcısı</strong></span>
                   <span><code>name</code></span><span>Bildirim → Uygulama</span>
                   <span><code>title</code></span><span>Bildirim → <strong>Başlık</strong></span>
                   <span><code>subtitle</code></span><span>Bildirim → <strong>Alt Başlık</strong></span>
                   <span><code>body</code></span><span>Bildirim → <strong>Gövde</strong></span>
-                  <span><code>date</code></span><span>Bildirim → <strong>Tarih</strong></span>
+                  <span><code>date</code></span><span>Bildirim → <strong>Tarih</strong> (Özel ISO 8601)</span>
                 </div>
               </li>
-              <li><strong>Metin Dosyasına Ekle</strong> ekle → <strong>Sözlük</strong> çıktısını bağla → <strong>iPhone’umda → BildirimGecmisi → <code>logs.txt</code></strong> (<em>Yeni Satır Yap</em> açık).</li>
+              <li><strong>Metin Dosyasına Ekle</strong> ekle → <strong>Sözlük</strong> çıktısını bağla → <strong>iPhone’umda → BildirimGecmisi → <code>inbox.jsonl</code></strong> (<em>Yeni Satır Yap</em> açık).</li>
               <li>Alt <strong>ⓘ → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver</strong> aç.</li>
             </ol>
 
-            <h3 class="guide-subhead">B) Dosya Seçmeden Güncelleme (“Bildirimleri Aç”)</h3>
-            <p class="guide-intro">Bunu 1 kere kurduğunda <strong>Güncelle</strong> tuşu dosya seçtirmeden yeni mesajları doğrudan içeri alır.</p>
+            <h3 class="guide-subhead">B) Önerilen: Pano Senkronu (PWA’dan Çıkmadan)</h3>
+            <p class="guide-intro">Safari / Ana Ekran PWA veritabanı bölünmesini sıfırlar.</p>
             <ol class="guide-steps">
-              <li>Yeni kestirme oluştur, adını <strong><code>Bildirimleri Aç</code></strong> yap.</li>
-              <li><strong>Dosya Al</strong> → <code>iPhone’umda/BildirimGecmisi/logs.txt</code></li>
-              <li><strong>Metni Böl</strong> (<em>Satırlar</em>) → URL çok uzamasın diye <strong>Son N Öğeyi Al</strong> (ör. 80) ekle.</li>
+              <li>Kestirme: <strong>Dosya Al</strong> (<code>inbox.jsonl</code>) → <strong>Panoya Kopyala</strong> → isteğe bağlı <code>inbox.jsonl</code>’i arşivleyip boşalt.</li>
+              <li>Yukarıda <strong>Güncelle düğmesi modu → Pano (PWA)</strong> seç.</li>
+              <li>Ana ekran ikonundan uygulamayı açıp <strong>Panodan Al</strong>’a dokun!</li>
+            </ol>
+
+            <h3 class="guide-subhead">C) Alternatif: URL Kestirmesi (<code>#import=</code>)</h3>
+            <ol class="guide-steps">
+              <li><strong>Dosya Al</strong> → <code>iPhone’umda/BildirimGecmisi/inbox.jsonl</code></li>
+              <li><strong>Metni Böl</strong> (<em>Satırlar</em>) → <strong>Son N Öğeyi Al</strong> (ör. 80).</li>
+              <li><strong>Metni Birleştir</strong> (<em>Yeni Satırlar</em>) — <em>çok kritik: bu adım unutulursa liste bozulur!</em></li>
               <li><strong>Base64 Kodla</strong> → <em>Satır Sonları: Yok</em>.</li>
               <li><strong>Metin</strong> işlemi:
                 <div class="template-box">
@@ -416,14 +526,16 @@
                   <pre class="template-code" id="importUrlTemplate">https://p3nnys.github.io/bildirim-gecmisi/#import=[Base64]</pre>
                 </div>
               </li>
-              <li><strong>URL’yi Aç</strong> işlemi ekle → üstteki Metin’i bağla.</li>
-              <li>Yukarıdaki kutuya <code>Bildirimleri Aç</code> yazıp <strong>Kaydet</strong>’e bas! <em>(Ayda bir <code>logs.txt</code> dosyasını boşaltmak kestirmeyi hızlandırır; buradaki arşiv silinmez.)</em></li>
+              <li><strong>URL’yi Aç</strong> işlemi ekle → üstteki Metin’i bağla. (<code>#import-gz=</code> gzip sıkıştırma da desteklenir.)</li>
             </ol>
+
+            <h3 class="guide-subhead">D) İleri Düzey: Scriptable Köprüsü (Sıfır Dokunuş)</h3>
+            <p class="guide-intro">App Store’daki ücretsiz <strong>Scriptable</strong> ile repodaki <code>bridge/scriptable-bridge.js</code> dosyasını kurduğunda uygulama her açıldığında <code>inbox.jsonl</code> dosyasını doğrudan okuyup aktarır ve temizler — URL limiti ve Safari bölünmesi tamamen ortadan kalkar.</p>
 
             <div class="caveat-box">
               <strong>Bilinen iOS 27 sınırları (dürüst özet):</strong>
               <ul>
-                <li><strong>Fotoğraf / çıkartma / sesli mesaj görselleri:</strong> Apple bildirim tetikleyicisinde medya dosyasını paylaşmaz; bu yüzden yalnızca düzenli medya etiketi gösterilir.</li>
+                <li><strong>Fotoğraf / çıkartma / sesli mesaj görselleri:</strong> Apple bildirim tetikleyicisinde medya dosyasını paylaşmaz; düzenli medya etiketi gösterilir.</li>
                 <li><strong>“Herkesten sil”:</strong> Mesaj silindiğinde yeni tetikleyici çalışmaz (önceden geldiyse arşivde kalır).</li>
                 <li><strong>Face ID ile kilitli uygulamalar:</strong> Sistem kilidi açık uygulamaların bildirimleri Kestirmeler’e aktarılmaz.</li>
               </ul>
@@ -433,7 +545,7 @@
 
         <div class="section-group">
           <div class="privacy-footer">
-            <strong>Bildirim Geçmişi v0.3.2 · %100 Yerel · Sıfır İzleyici</strong>
+            <strong>Bildirim Geçmişi v0.4.0 · %100 Yerel · Sıfır İzleyici</strong>
             <span>Hiçbir bildirim cihazından dışarı çıkmaz.</span>
             <span class="version-line" id="swStatus">Çevrimdışı önbellek hazırlanıyor…</span>
           </div>
@@ -455,7 +567,7 @@
       </svg>
     </button>
 
-    <!-- Alt Sekme Çubuğu (flex kabuğun içinde her zaman sabit) -->
+    <!-- Alt Sekme Çubuğu -->
     <nav class="tab-bar" id="tabBar" aria-label="Ana sekmeler">
       <button type="button" class="tab-btn active" data-tab="chats" aria-current="page">
         <span class="tab-icon-wrap">
@@ -508,8 +620,9 @@
         <button type="button" class="close-btn" id="btnCloseUpdate" aria-label="Kapat">×</button>
       </div>
       <div class="sheet-menu">
-        <button type="button" class="primary-btn full-btn" id="btnRunShortcutSync">Kestirme ile Otomatik Güncelle</button>
-        <button type="button" class="secondary-btn full-btn" id="btnPickFileFromSheet">Dosyadan seç (logs.txt)</button>
+        <button type="button" class="primary-btn full-btn" id="btnClipboardFromSheet">Panodan Tek Dokunuşla Al (Önerilen)</button>
+        <button type="button" class="secondary-btn full-btn" id="btnRunShortcutSync">URL Kestirmesi ile Güncelle</button>
+        <button type="button" class="secondary-btn full-btn" id="btnPickFileFromSheet">Dosyadan seç (inbox.jsonl / logs.txt)</button>
         <button type="button" class="secondary-btn full-btn" id="btnPasteFromSheet">Metin / JSON yapıştır</button>
       </div>
     </div>
@@ -561,7 +674,7 @@
       </div>
       <div class="sheet-menu">
         <button type="button" class="secondary-btn full-btn" id="btnChatPinToggle">Sohbeti Üste Sabitle</button>
-        <button type="button" class="secondary-btn full-btn" id="btnChatExportTxt">Sohbeti Metin Olarak İndir</button>
+        <button type="button" class="secondary-btn full-btn" id="btnChatExportTxt">Sohbeti Metin Olarak Paylaş / İndir</button>
         <button type="button" class="secondary-btn full-btn" id="btnChatRenameApp">Uygulama Adını Düzenle</button>
         <button type="button" class="secondary-btn full-btn" id="btnChatBlockApp">Bu Uygulamayı Gizle / Engelle</button>
         <button type="button" class="secondary-btn danger-btn full-btn" id="btnChatDeleteAll">Bu Sohbeti Sil</button>
@@ -577,8 +690,8 @@
         <h2 class="sheet-title" id="pasteTitle">Bildirim verisi yapıştır</h2>
         <button type="button" class="close-btn" id="btnClosePaste" aria-label="Kapat">×</button>
       </div>
-      <p class="paste-hint">JSON/JSONL satırlarını, <code>&lt;&lt;&lt;NG&gt;&gt;&gt;</code> bloklarını veya CSV/TSV metnini yapıştır.</p>
-      <textarea id="pasteTextarea" class="paste-textarea" rows="8" placeholder='{"app":"net.whatsapp.WhatsApp","title":"Ahmet","subtitle":"Aile Grubu","body":"Akşam görüşüyor muyuz?","date":"2026-12-28T14:10:00+03:00"}'></textarea>
+      <p class="paste-hint">JSON/JSONL satırlarını, <code>&lt;&lt;&lt;NG&gt;&gt;&gt;</code> bloklarını veya CSV/TSV metnini yapıştır. Bozuk satırlar otomatik atlanır.</p>
+      <textarea id="pasteTextarea" class="paste-textarea" rows="8" placeholder='{"app":"net.whatsapp.WhatsApp","title":"Ahmet","subtitle":"Aile Grubu","body":"Akşam görüşüyor muyuz?","date":"2026-12-29T14:10:00+03:00"}'></textarea>
       <div class="sheet-actions">
         <button type="button" class="secondary-btn" id="btnCancelPaste">Vazgeç</button>
         <button type="button" class="primary-btn" id="btnConfirmPaste">İçe Aktar</button>
@@ -616,7 +729,7 @@
     </div>
   </div>
 
-  <!-- Yerel 4 Haneli PIN Kilidi Katmanı -->
+  <!-- Yerel PBKDF2 + AES-256-GCM 4 Haneli PIN Kilidi Katmanı -->
   <div class="pin-overlay hidden" id="pinOverlay" role="dialog" aria-modal="true" aria-labelledby="pinHeading">
     <div class="pin-card">
       <div class="pin-glyph" aria-hidden="true">
@@ -630,7 +743,7 @@
       <div class="pin-dots" id="pinDots" aria-hidden="true">
         <span></span><span></span><span></span><span></span>
       </div>
-      <div class="pin-error hidden" id="pinError"></div>
+      <div class="pin-error hidden" id="pinError" role="alert"></div>
       <div class="pin-pad" id="pinPad">
         <button type="button" data-key="1">1</button>
         <button type="button" data-key="2">2</button>
@@ -645,12 +758,13 @@
         <button type="button" data-key="0">0</button>
         <button type="button" data-key="del" class="pin-key-muted" aria-label="Sil">⌫</button>
       </div>
+      <button type="button" class="text-btn pin-reset-link hidden" id="btnPinResetArchive">PIN’i unuttum (Arşivi sıfırla)</button>
     </div>
   </div>
 
   <!-- Toast -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js" defer></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
-  "version": "0.3.2",
+  "version": "0.4.0",
   "date": "2026-12-29",
-  "title": "Kestirme Base64 #import düzeltmesi ve net içe aktarma hata mesajı",
-  "url": "https://github.com/P3nnyS/bildirim-gecmisi/releases/tag/v0.3.2"
+  "title": "ES modüller, AES-256 şifreli PIN, pano senkronu, arama vurgusu, tarih filtresi ve iOS jestleri",
+  "url": "https://github.com/P3nnyS/bildirim-gecmisi/releases/tag/v0.4.0"
 }
