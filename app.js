@@ -10,7 +10,7 @@
  * - 1-dokunuş #import= kestirme senkronizasyonu, OTP/Link/Yıldızlı filtreler, PIN kilidi
  */
 
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.1';
 const DB_NAME = 'bildirim_gecmisi_v1';
 const DB_VERSION = 1;
 const STORE_NOTIFS = 'notifications';
@@ -187,6 +187,7 @@ const KNOWN_APPS = Object.freeze({
   'com.google.authenticator': { name: 'Authenticator', color: '#2563eb', initials: 'AU', icon: 'shield' },
   'com.azure.authenticator': { name: 'Authenticator', color: '#0078d4', initials: 'AU', icon: 'shield' },
   'com.google.antigravity': { name: 'Antigravity', color: '#0a84ff', initials: 'AG', icon: 'rocket' },
+  'com.google.photos': { name: 'Google Fotoğraflar', color: '#ea4335', initials: 'GF', icon: 'photo' },
   'com.microsoft.skydrive': { name: 'OneDrive', color: '#0078d4', initials: 'OD', icon: 'cloud' },
   'com.zhiliaoapp.musically': { name: 'TikTok', color: '#222428', initials: 'TT', icon: 'play' },
   'com.spotify.client': { name: 'Spotify', color: '#1db954', initials: 'SP', icon: 'music' },
@@ -1688,9 +1689,15 @@ function renderStats() {
   el.shortcutNameInput.value = state.shortcutName || '';
   el.appVersionSub.textContent = `Mevcut sürüm: v${APP_VERSION}`;
 
-  el.lastSyncText.textContent = state.lastSyncAt
-    ? `Son güncelleme: ${formatRelativeShort(state.lastSyncAt)} (${new Date(state.lastSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })})`
-    : 'Henüz dosya içe aktarılmadı';
+  if (state.lastSyncAt) {
+    const syncTimeStr = formatTime(state.lastSyncAt);
+    const syncDayStr = startOfLocalDay(state.lastSyncAt) === startOfLocalDay(Date.now())
+      ? `Bugün ${syncTimeStr}`
+      : `${formatRelativeShort(state.lastSyncAt)} ${syncTimeStr}`;
+    el.lastSyncText.textContent = `Son güncelleme: ${syncDayStr}`;
+  } else {
+    el.lastSyncText.textContent = 'Henüz dosya içe aktarılmadı';
+  }
 
   el.blockedCountSub.textContent = state.blockedApps.length
     ? `${state.blockedApps.length} uygulama gizleniyor`

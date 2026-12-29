@@ -1,5 +1,5 @@
-/* Bildirim Geçmişi v0.3.0 — Stale-While-Revalidate + SKIP_WAITING + Çevrimdışı Önbellek */
-const CACHE_NAME = 'bildirim-gecmisi-v3';
+/* Bildirim Geçmişi v0.3.1 — Stale-While-Revalidate + SKIP_WAITING + Çevrimdışı Önbellek */
+const CACHE_NAME = 'bildirim-gecmisi-v4';
 const ASSETS = [
   './',
   './index.html',
