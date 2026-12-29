@@ -1,0 +1,10 @@
+{
+  "name": "bildirim-gecmisi",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "iPhone için %100 yerel, ultra hafif ve pil dostu bildirim geçmişi uygulaması",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
