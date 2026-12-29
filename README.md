@@ -1,6 +1,6 @@
-# Bildirim Geçmişi (iOS · v0.3.0 · %100 Yerel · Pil Dostu)
+# Bildirim Geçmişi (iOS · v0.4.0 · %100 Yerel · Pil Dostu)
 
-iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olmadan** bildirim geçmişini kaydetmeni, **sohbet sohbet** gruplamanı ve anında aramanı sağlayan %100 yerel, reklamsız ve ultra hafif uygulama (PWA).
+iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olmadan** bildirim geçmişini kaydetmeni, **sohbet sohbet** gruplamanı, anında aramanı ve **AES-256-GCM şifreli PIN** ile korumanı sağlayan %100 yerel, reklamsız ve ultra hafif uygulama (PWA).
 
 > **Canlı Uygulama Adresi:** **https://p3nnys.github.io/bildirim-gecmisi/**
 >
@@ -8,26 +8,19 @@ iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olma
 
 ---
 
-## v0.3.0 Yenilikler
+## v0.4.0 Yenilikler
 
-- **Sabit üst ve alt çubuk:** Uzun sohbetlerde veya geçmişte aşağı/yukarı kaydırırken üst başlık (`← Geri`, arama, seçenekler) ve alt sekmeler artık **asla kaybolmaz** (iOS WebKit sticky hatası düzeltildi).
-- **Uygulama içi yeni sürüm bildirimi:** `./version.json` ve Service Worker algılamasıyla yeni bir sürüm yayınlandığında üstte **`Yeni sürüm hazır · Yenile`** şeridi çıkar (sıfır polling, yalnızca açılışta tek kontrol).
-- **Yerel vektör (SVG) uygulama logoları:** `WA`, `TL`, `XH`, `ML` gibi harfler yerine WhatsApp, Telegram, Instagram, Mesajlar, Telefon, Mail, Xiaomi Home, Bankalar, Kargo, Alışveriş, Spotify, YouTube, Steam, Midas, Antigravity vb. için **%100 yerel, dış ağ isteksiz SVG ikonlar**.
-- **Medya kartları + `Medya` filtresi:** “Bir çıkartma gönderdi”, “Bir fotoğraf gönderdi”, “Video”, “Sesli mesaj”, “Cevapsız arama”, “Konum” ve “Belge” bildirimleri özel medya kartlarıyla gösterilir ve tek dokunuşla filtrelenir.
-- **Sabitlenmiş (Pinned) sohbetler:** Sohbet içi `⋮` menüsünden önemli sohbetleri en üste sabitle.
-- **Sohbet cilası:** Ardışık aynı dakikalık mesajlar sıkılaştırıldı, sohbet içinde **en alta in (`↓`)** butonu ve başlıkta sohbet ikonu eklendi, `Telefon → Annem: Annem` tekrarı temizlendi.
-- **Gerçek 1-dokunuş `Güncelle`:** `Kurulum`da kestirme adı tanımlıysa üstteki **`Güncelle`** butonu ara pencere açmadan doğrudan kestirmeyi çalıştırır.
-
----
-
-## Dürüst Eksiler ve iOS Sınırları
-
-- **Arka planda sıfır dokunuşla içeri düşme yok:** Android’de `NotificationListenerService` doğrudan uygulamanın içine yazar. Apple iOS’ta bir PWA’nın arka planda `logs.txt` izlemesine izin vermez; bu yüzden **Kestirme + tek dokunuş `Güncelle`** kullanılır.
-- **Fotoğraf / çıkartma / sesli mesaj dosyaları gelmez:** iOS 27 Kestirmeler bildirim tetikleyicisi medya görselini paylaşmaz; yalnızca metin / medya türü etiketi gelir.
-- **“Herkesten sil” etiketi düşmez:** Mesaj silindiğinde iOS tetikleyici başlatmaz (daha önce geldiyse arşivde kalır).
-- **Face ID ile kilitli uygulamalar:** Sistem kilidi açık uygulamaların bildirimleri Kestirmeler’e aktarılmaz.
-- **Cihazlar arası senkron yok:** %100 yerel & sıfır backend tercih edildiği için veriler yalnızca bu iPhone’da tutulur (JSON/CSV yedek mevcuttur).
-- **`logs.txt` büyümesi:** Ayda bir `logs.txt` dosyasını boşaltmak Kestirmeler’i hızlandırır (uygulama içindeki IndexedDB arşivi silinmez).
+- **Gerçek şifreleme & güçlü kilit:** PIN kilidi artık **PBKDF2-SHA256 (120.000 tur)** + **AES-256-GCM** ile IndexedDB’deki tüm mesaj içeriğini şifreler. Uygulama arka plana alınınca **gizlilik perdesi** ve ayarlanabilir **otomatik kilit**, 5 hatalı denemede artan **bekleme süresi (rate-limit)**, PIN değiştirme ve eski v0.3.x PIN’lerinden sorunsuz geçiş içerir.
+- **Sağlam ayrıştırıcı & tarih motoru:**
+  - Türkçe yazılı tarihler (`28 Ara 2026 14:10`), relatif ifadeler (`Bugün 14:10`, `Dün 09:05`), ISO 8601 ve Unix zaman damgaları desteklenir.
+  - Tarihi eksik satırlar sabit anahtarla kaydedilir (her içe aktarmada kopya oluşmaz); aynı saniyedeki özdeş mesajlar sıra numarasıyla korunur (ikinci mesaj kaybolmaz).
+  - Dosya başındaki veya ortasındaki bozuk JSONL satırları tüm içe aktarımı bozmaz; atlanan satır sayısı kullanıcıya bildirilir.
+  - Kestirmeler’de *Metni Birleştir* adımı unutulursa oluşan satır satır Base64 çıktısı otomatik onarılır ve **`#import-gz=`** (gzip sıkıştırma) desteklenir.
+- **Pano (PWA) senkronu + Scriptable köprüsü:** Safari ↔ Ana Ekran PWA depolama bölünmesini aşmak için **Pano (PWA)** güncelleme modu ve isteğe bağlı sıfır-dokunuş `bridge/scriptable-bridge.js` eklendi.
+- **Gelişmiş OTP & sohbet gruplama:** Tireli/boşluklu kodlar (`482-913`) yakalanır, kart son 4 haneleri/tutarlar/yıllar elenir; **Signal, Slack, BiP, Viber, Element, LINE, WeChat, Skype, WhatsApp Business** eklendi ve grup başlığı sayaç ekleri temizlenir.
+- **Arama vurgusu, tarih aralığı filtresi & iOS jestleri:** Türkçe büyük/küçük harf duyarlı `<mark>` arama vurgulama, açılır tarih aralığı paneli (`Bugün`, `Son 7 gün`, `Son 30 gün`, özel tarih), sohbet içi **50’şerli sayfalama** (kaydırma konumu korunarak eski mesaj yükleme), sol kenardan sağa kaydırarak geri dönme ve satırda sola kaydırıp hızlı **Okundu / Sabitle / Yıldızla / Sil**.
+- **Çevrimdışı güvenli güncelleme:** Service Worker kontrollü `waiting → SKIP_WAITING` akışına alındı; çevrimdışıyken önbellek asla silinmez.
+- **Modüler ES mimarisi & otomatik testler:** `app.js` monoliti sıfır bağımlılıklı native ES modüllerine (`js/`) bölündü ve `node --test` test paketi (`tests/`) eklendi.
 
 ---
 
@@ -49,24 +42,64 @@ iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olma
 | `title` | **Bildirim → Başlık** |
 | `subtitle` | **Bildirim → Alt Başlık** |
 | `body` | **Bildirim → Gövde** |
-| `date` | **Bildirim → Tarih** |
+| `date` | **Bildirim → Tarih → Tarih Biçimi: Özel (`yyyy-MM-dd'T'HH:mm:ssZZZZZ`)** |
 
-4. **Metin Dosyasına Ekle** → girdi olarak **Sözlük** → konum **`iPhone’umda → BildirimGecmisi → logs.txt`**, **Yeni Satır Yap: Açık**.
+4. **Metin Dosyasına Ekle** → girdi olarak **Sözlük** → konum **`iPhone’umda → BildirimGecmisi → inbox.jsonl`**, **Yeni Satır Yap: Açık**.
 5. Alt **`ⓘ` → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver** seçeneğini **AÇ**.
 
-### 3. Dosya Seçmeden Güncelleme (“Bildirimleri Aç” — Önerilir)
-1. Kestirmeler’de yeni kestirme oluştur, adını **`Bildirimleri Aç`** yap.
-2. **Dosya Al** → `iPhone’umda/BildirimGecmisi/logs.txt`.
-3. **Metni Böl** (*Satırlar*) → URL çok uzamasın diye **Son N Öğeyi Al** (ör. 80).
-4. **Base64 Kodla** → *Satır Sonları: Yok*.
-5. **Metin**:
-   ```text
-   https://p3nnys.github.io/bildirim-gecmisi/#import=[Base64]
-   ```
-6. **URL’yi Aç** → üstteki Metin’i bağla.
-7. Uygulamanın **Kurulum → Tek Dokunuşla Güncelleme Kestirmesi** kutusuna `Bildirimleri Aç` yazıp **Kaydet**’e bas! Artık **`Güncelle`** tuşu dosya seçtirmeden doğrudan çalıştırır.
+### 3. Senkronizasyon Yöntemi Seç (Önerilen: Pano / Scriptable)
 
-## Gizlilik & Optimizasyon
-- %100 cihaz içi, sıfır sunucu, sıfır reklam, sıfır analitik.
-- Katı `Content-Security-Policy` (`connect-src 'self'`).
-- OLED saf `#000000` tema, sıfır `backdrop-filter`, `content-visibility: auto`, 40’lı sayfalama, sıfır zamanlayıcı/polling.
+- **Yöntem A — Pano (PWA) *(Önerilen, Safari’ye geçmez)*:**
+  1. Kestirmeler’de **Dosya Al** (`inbox.jsonl`) → **Panoya Kopyala** *(isteğe bağlı: dosyayı arşivle/boşalt)* kestirmesi oluştur.
+  2. Uygulamada **Kurulum → Güncelle düğmesi modu → Pano (PWA)** seç.
+  3. Ana Ekran uygulamasından **Panodan Al** düğmesine dokun — kayıtlar doğrudan PWA veritabanına işlenir.
+
+- **Yöntem B — URL Kestirmesi (`#import=`):**
+  1. **Dosya Al** → `iPhone’umda/BildirimGecmisi/inbox.jsonl`.
+  2. **Metni Böl** (*Satırlar*) → **Son N Öğeyi Al** (ör. 80).
+  3. **Metni Birleştir** (*Yeni Satırlar*) — *önemli: unutulursa Kestirmeler her satırı ayrı Base64’ler*.
+  4. **Base64 Kodla** → *Satır Sonları: Yok*.
+  5. **Metin**:
+     ```text
+     https://p3nnys.github.io/bildirim-gecmisi/#import=[Base64]
+     ```
+  6. **URL’yi Aç** → üstteki Metin’i bağla. *(Not: iOS bu bağlantıyı Safari’de açabilir; PWA’dan ayrı depolama kullanır.)*
+
+- **Yöntem C — Sıfır Dokunuş Scriptable Köprüsü:**
+  1. App Store’dan ücretsiz **Scriptable** uygulamasını indir.
+  2. [bridge/scriptable-bridge.js](./bridge/scriptable-bridge.js) dosyasını Scriptable’a ekle ve `BildirimGecmisiInbox` yer imini (`inbox.jsonl`) tanımla.
+  3. Scriptable kısayolunu Ana Ekran’a ekle — her açılışta `inbox.jsonl` otomatik okunup `window.bgBridgeImport` ile aktarılır ve temizlenir.
+
+---
+
+## Proje Yapısı & Testler
+
+```text
+index.html                  # Sabit PWA kabuğu ve erişilebilir UI
+styles.css                  # OLED #000000 + Açık tema, jest ve filtre stilleri
+sw.js                       # Kontrollü waiting / SKIP_WAITING çevrimdışı önbellek
+js/
+  config.js                 # Sabitler, genişletilmiş KNOWN_APPS ve SVG ikonları
+  utils.js                  # Türkçe metin, OTP, medya, sohbet gruplama yardımcıları
+  parser.js                 # Tarih çözücü, JSONL/blok/CSV ayrıştırıcı, Base64/Gzip
+  crypto.js                 # PBKDF2-SHA256 + AES-256-GCM şifreleme katmanı
+  db.js                     # IndexedDB + bellek yedeği + atomik yeniden şifreleme
+  demo.js                   # Örnek bildirim verisi
+  sw-client.js              # Çevrimdışı güvenli güncelleme yöneticisi
+  ui.js                     # Güvenli DOM, <mark> arama vurgusu, kaydırma jestleri
+  main.js                   # Durum yönetimi, seçici render, PIN/auto-lock ve akış
+bridge/scriptable-bridge.js # İsteğe bağlı sıfır-dokunuş Scriptable köprüsü
+tests/                      # Sıfır bağımlılıklı node --test test paketi
+```
+
+Otomatik testleri çalıştırmak için (Node.js 22+):
+
+```bash
+npm test
+```
+
+## Dürüst iOS Sınırları
+- **Fotoğraf / çıkartma / sesli mesaj dosyaları gelmez:** iOS 27 bildirim tetikleyicisi medya dosyasını paylaşmaz; yalnızca düzenli medya etiketi gösterilir.
+- **“Herkesten sil” etiketi düşmez:** Mesaj silindiğinde iOS tetikleyici başlatmaz (önceden geldiyse arşivde kalır).
+- **Face ID ile kilitli uygulamalar:** Sistem kilidi açık uygulamaların bildirimleri Kestirmeler’e aktarılmaz.
+- **Cihazlar arası senkron yok:** %100 yerel & sıfır backend tercih edildiği için veriler yalnızca bu iPhone’da tutulur (ayarlar dahil tam JSON yedek ve iOS Paylaşım Sayfası desteği mevcuttur).
