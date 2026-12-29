@@ -1,11 +1,19 @@
-/* Bildirim Geçmişi v0.3.2 — Stale-While-Revalidate + SKIP_WAITING + Çevrimdışı Önbellek */
-const CACHE_NAME = 'bildirim-gecmisi-v5';
+/* Bildirim Geçmişi v0.4.0 — Kontrollü waiting + SKIP_WAITING + Modüler Çevrimdışı Önbellek */
+const CACHE_NAME = 'bildirim-gecmisi-v6';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
   './manifest.json',
+  './js/config.js',
+  './js/utils.js',
+  './js/parser.js',
+  './js/crypto.js',
+  './js/db.js',
+  './js/demo.js',
+  './js/sw-client.js',
+  './js/ui.js',
+  './js/main.js',
   './icons/icon.svg',
   './icons/icon-180.png',
   './icons/icon-192.png',
@@ -14,10 +22,10 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
+  // Not: Yeni sürüm kullanıcı "Yenile" diyene kadar waiting durumunda bekler
+  // (registerServiceWorker + SKIP_WAITING akışı gerçekten devreye girer)
 });
 
 self.addEventListener('activate', (event) => {
