@@ -2,181 +2,106 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: bell;
 
-/*
- * Bildirim Geçmişi v0.4.1 — %100 Yerel ve Ücretsiz Scriptable Köprüsü
- *
- * Kurulum (3 adım):
- * 1. Bu kodu Scriptable uygulamasında yeni bir scripte yapıştır (adını "Bildirim Geçmişi" yap).
- * 2. Scriptable → Ayarlar (sol üst çark) → File Bookmarks → "+" ile
- *    `BildirimGecmisi` adında `iPhone'umda → Bildirim Geçmişi` klasörünü (veya logs.txt dosyasını) ekle.
- * 3. Script'e basılı tutup "Share" / Paylaş veya Kestirmeler üzerinden Ana Ekran ikonu olarak ekle.
- *
- * Çalışma şekli:
- * - Başka uygulamaya atmaz, dosya seçtirmez, sunucu kullanmaz (%100 cihaz içi).
- * - Uygulama açıldığında VE içerideki "Güncelle" düğmesine bastığında logs.txt dosyasını
- *   ekrandan çıkmadan canlı okuyup doğrudan yerel IndexedDB veritabanına aktarır.
- * - Güvenlik için logs.txt dosyasını ASLA silmez; uygulama tekrar eden satırları otomatik ayıklar.
- */
-
 const APP_URL = 'https://p3nnys.github.io/bildirim-gecmisi/';
-const BOOKMARK_CANDIDATES = ['BildirimGecmisi', 'Bildirim Geçmişi', 'BildirimGecmisiInbox'];
-const FILE_CANDIDATES = ['logs.txt', 'inbox.txt', 'inbox.jsonl'];
+const BOOKMARKS = ['BildirimGecmisi', 'Bildirim Geçmişi', 'BildirimGecmisiInbox'];
+const FILES = ['logs.txt', 'inbox.txt', 'inbox.jsonl'];
 
-function resolveSourceFile() {
+function findLog() {
   const fm = FileManager.local();
-  let bookmarkName = null;
-  for (const name of BOOKMARK_CANDIDATES) {
-    if (fm.bookmarkExists(name)) {
-      bookmarkName = name;
-      break;
-    }
+  const bm = BOOKMARKS.find((n) => fm.bookmarkExists(n));
+  if (!bm) return { error: 'File Bookmarks içinde "BildirimGecmisi" bulunamadı.' };
+  let p = fm.bookmarkedPath(bm);
+  if (fm.isDirectory(p)) {
+    const f = FILES.map((n) => ({ n, p: fm.joinPath(p, n) })).find((x) => fm.fileExists(x.p) && !fm.isDirectory(x.p));
+    if (!f) return { error: 'Klasörde logs.txt bulunamadı.' };
+    return { fm, path: f.p, name: f.n };
   }
-  if (!bookmarkName) {
-    return { ok: false, reason: 'missing-bookmark' };
-  }
-
-  let targetPath = fm.bookmarkedPath(bookmarkName);
-  let filename = targetPath.split('/').pop() || 'logs.txt';
-
-  if (fm.isDirectory(targetPath)) {
-    let found = null;
-    for (const candidate of FILE_CANDIDATES) {
-      const p = fm.joinPath(targetPath, candidate);
-      if (fm.fileExists(p) && !fm.isDirectory(p)) {
-        found = { path: p, name: candidate };
-        break;
-      }
-    }
-    if (!found) {
-      return { ok: false, reason: 'missing-file', folder: targetPath };
-    }
-    targetPath = found.path;
-    filename = found.name;
-  }
-
-  return { ok: true, fm, path: targetPath, name: filename };
+  return { fm, path: p, name: p.split('/').pop() || 'logs.txt' };
 }
 
-async function readLocalLog() {
-  const src = resolveSourceFile();
-  if (!src.ok) return src;
-
+let syncing = false;
+async function syncLogs(wv, silent = false) {
+  if (syncing) return;
+  syncing = true;
   try {
-    if (typeof src.fm.isFileStoredIniCloud === 'function' && src.fm.isFileStoredIniCloud(src.path)) {
-      await src.fm.downloadFileFromiCloud(src.path);
-    }
-  } catch (_) {}
-
-  try {
-    const text = src.fm.readString(src.path);
-    return { ok: true, text: text || '', name: src.name };
-  } catch (err) {
-    return { ok: false, reason: 'read-error', message: String(err && err.message ? err.message : err) };
-  }
-}
-
-async function notifyWebError(wv, msg) {
-  const safeMsg = JSON.stringify(msg);
-  try {
-    await wv.evaluateJavaScript(
-      `if (typeof window.bgBridgeError === 'function') window.bgBridgeError(${safeMsg});`,
-      false
-    );
-  } catch (_) {}
-}
-
-let syncInFlight = false;
-
-async function syncLogsToWebView(wv, { silentIfEmpty = false } = {}) {
-  if (syncInFlight) return;
-  syncInFlight = true;
-  try {
-    const res = await readLocalLog();
-    if (!res.ok) {
-      if (res.reason === 'missing-bookmark') {
-        await notifyWebError(
-          wv,
-          'Scriptable → Ayarlar → File Bookmarks içine "BildirimGecmisi" adıyla logs.txt klasörünü ekle.'
-        );
-      } else if (res.reason === 'missing-file') {
-        await notifyWebError(
-          wv,
-          'Klasörde logs.txt bulunamadı. Önce 1 bildirim gelsin veya dosya yolunu kontrol et.'
-        );
-      } else {
-        await notifyWebError(wv, `Dosya okunamadı: ${res.message || 'bilinmeyen hata'}`);
-      }
+    const src = findLog();
+    if (src.error) {
+      await wv.evaluateJavaScript(`window.bgBridgeError && window.bgBridgeError(${JSON.stringify(src.error)})`, false);
       return;
     }
-
-    const text = res.text || '';
-    const safeText = JSON.stringify(text);
-    const safeOpts = JSON.stringify({ source: res.name, silentIfEmpty });
-
+    try {
+      if (src.fm.isFileStoredIniCloud && src.fm.isFileStoredIniCloud(src.path)) {
+        await src.fm.downloadFileFromiCloud(src.path);
+      }
+    } catch (_) {}
+    const text = src.fm.readString(src.path) || '';
+    const opts = JSON.stringify({ source: src.name, silentIfEmpty: silent });
     await wv.evaluateJavaScript(
       `(async () => {
-        const done = (val) => { if (typeof completion === 'function') completion(val); };
+        const done = (v) => { if (typeof completion === 'function') completion(v); };
         try {
-          for (let i = 0; i < 30; i++) {
-            if (typeof window.bgBridgeImport === 'function') break;
+          for (let i = 0; i < 30 && typeof window.bgBridgeImport !== 'function'; i++) {
             await new Promise((r) => setTimeout(r, 120));
           }
-          if (typeof window.bgBridgeImport !== 'function') {
-            done({ ok: false, reason: 'no-hook' });
-            return;
-          }
-          const out = await window.bgBridgeImport(${safeText}, ${safeOpts});
-          done(out);
-        } catch (err) {
-          done({ ok: false, reason: String(err && err.message ? err.message : err) });
-        }
+          if (typeof window.bgBridgeImport !== 'function') return done({ ok: false });
+          done(await window.bgBridgeImport(${JSON.stringify(text)}, ${opts}));
+        } catch (e) { done({ ok: false, err: String(e) }); }
       })()`,
       true
     );
+  } catch (err) {
+    console.log('SYNC ERROR: ' + err);
   } finally {
-    syncInFlight = false;
+    syncing = false;
   }
 }
 
-async function main() {
-  const srcCheck = resolveSourceFile();
-  if (!srcCheck.ok && srcCheck.reason === 'missing-bookmark') {
-    const alert = new Alert();
-    alert.title = 'Yer imi (File Bookmark) gerekli';
-    alert.message =
-      'Scriptable → Ayarlar (çark) → File Bookmarks → "+" ile\n\nAd: BildirimGecmisi\nKonum: iPhone’umda → Bildirim Geçmişi klasörü (veya logs.txt)\n\nekleyip tekrar aç.';
-    alert.addAction('Tamam');
-    await alert.presentAlert();
-  }
-
+async function run() {
   const wv = new WebView();
-
-  // Uygulama içindeki "Güncelle" düğmesi bg-bridge://sync çağırır; sayfa değişmeden canlı senkron yapar
   wv.shouldAllowRequest = (req) => {
-    const url = req && req.url ? String(req.url) : '';
-    if (url.startsWith('bg-bridge://sync')) {
-      syncLogsToWebView(wv, { silentIfEmpty: false }).catch(() => {});
-      return false;
-    }
+    try {
+      const u = req && req.url ? String(req.url) : '';
+      if (u.startsWith('bg-bridge://sync')) {
+        syncLogs(wv, false).catch((e) => console.log(e));
+        return false;
+      }
+    } catch (_) {}
     return true;
   };
 
+  console.log('Yükleniyor: ' + APP_URL);
   await wv.loadURL(APP_URL);
 
-  // Köprü hazır bayrağını uygulamaya bildir
   try {
-    await wv.evaluateJavaScript(
-      `window.bgIsScriptableBridge = true;
-       window.dispatchEvent(new Event('bg-bridge-ready'));`,
-      false
-    );
-  } catch (_) {}
+    const info = await wv.evaluateJavaScript('document.title + " | " + location.href + " | len:" + (document.body ? document.body.innerHTML.length : -1)', false);
+    console.log('Sayfa durumu: ' + info);
+  } catch (e) {
+    console.log('Kontrol hatası: ' + e);
+  }
 
-  // Açılışta logs.txt içeriğini hemen çek (dosyayı silmeden güvenli aktar)
-  syncLogsToWebView(wv, { silentIfEmpty: true }).catch(() => {});
+  // WebView açıldıktan sonra köprüyü bağla ve logs.txt oku (beyaz ekran / yarış önlenir)
+  Timer.schedule(0.9, false, async () => {
+    try {
+      await wv.evaluateJavaScript(
+        `window.bgIsScriptableBridge = true; window.dispatchEvent(new Event('bg-bridge-ready'));`,
+        false
+      );
+      await syncLogs(wv, true);
+    } catch (e) {
+      console.log('Timer hatası: ' + e);
+    }
+  });
 
   await wv.present(true);
 }
 
-await main();
-Script.complete();
+run()
+  .catch(async (err) => {
+    console.log('HATA: ' + err);
+    const a = new Alert();
+    a.title = 'Script Hatası';
+    a.message = String(err && err.stack ? err.stack : err);
+    a.addAction('Tamam');
+    await a.presentAlert();
+  })
+  .then(() => Script.complete());
