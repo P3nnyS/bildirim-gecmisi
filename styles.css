@@ -2252,6 +2252,210 @@ code {
   margin: 10px 0 12px;
 }
 
+/* v0.5.0 — Hızlı istatistik rozetleri, yerel SVG grafikler, bakım satırı, akordeon rehber ve sohbet birleştirme */
+.stat-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.stat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-card {
+  margin-top: 10px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 12px 10px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.chart-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chart-sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.chart-divider {
+  height: 0.5px;
+  background: var(--border);
+  margin: 10px 0;
+}
+
+.stats-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.chart-bar {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+
+.chart-bar-soft {
+  fill: var(--accent);
+  opacity: 0.65;
+}
+
+.chart-bar-today {
+  fill: var(--green);
+}
+
+.chart-bar-empty {
+  fill: var(--surface-pressed);
+}
+
+.chart-val {
+  fill: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-val-today {
+  fill: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-lbl {
+  fill: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.chart-lbl-today {
+  fill: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chart-note {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.cell-row-compact {
+  border-top: 0.5px solid var(--border);
+}
+
+.mini-reset-btn {
+  border: 0.5px solid rgba(255, 69, 58, 0.35);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mini-reset-btn:active {
+  opacity: 0.8;
+}
+
+.guide-accordion-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.guide-details {
+  border-bottom: 0.5px solid var(--border);
+}
+
+.guide-details:last-child {
+  border-bottom: none;
+}
+
+.guide-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-summary:active {
+  background: var(--surface-pressed);
+}
+
+.guide-chevron {
+  font-size: 19px;
+  line-height: 1;
+  color: var(--text-tertiary);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+
+.guide-details[open] > .guide-summary .guide-chevron {
+  transform: rotate(90deg);
+}
+
+.guide-details-body {
+  padding: 0 14px 14px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  border-top: 0.5px solid var(--border);
+}
+
+.guide-details-body > .guide-steps,
+.guide-details-body > .guide-intro {
+  margin-top: 11px;
+}
+
+.caveat-flat {
+  margin-top: 10px;
+  background: var(--bg);
+}
+
+.merge-list {
+  max-height: 55dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

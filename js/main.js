@@ -20,6 +20,7 @@ import {
   extractOtpCode,
   hasHttpUrl,
   getChatDescriptor,
+  resolveMergedChatKey,
   startOfLocalDay,
   endOfLocalDay,
   formatTime,
@@ -30,6 +31,12 @@ import {
   safeCsvCell,
   getLocalIsoDate
 } from './utils.js';
+import {
+  computeArchiveStats,
+  findCleanupCandidates,
+  renderWeeklyBarChartSvg,
+  renderHourlyChartSvg
+} from './stats.js';
 import { parseImportDetailed, objectToRecord, decodeImportHash } from './parser.js';
 import {
   isCryptoAvailable,
@@ -74,6 +81,8 @@ const state = {
   records: [],
   idSet: new Set(),
   aliases: {},
+  chatAliases: {},
+  chatMerges: {},
   blockedApps: [],
   pinnedChats: [],
   hideSummary: true,
@@ -153,13 +162,17 @@ function cacheElements() {
     'lastSyncText', 'syncModeSelect', 'shortcutNameInput', 'shortcutFieldWrap',
     'toggleHideSummary', 'blockedCountSub', 'appVersionSub',
     'pinSettingTitle', 'pinSettingSub', 'btnChangePin', 'autoLockSelect',
-    'statTotal', 'statChats', 'statSize', 'statTopApps', 'storagePersistNote', 'retentionSelect',
+    'statTotal', 'statChats', 'statSize', 'statTopApps', 'statQuickChips',
+    'weeklyChartWrap', 'hourlyChartWrap', 'peakHourNote', 'cleanupSub', 'storagePersistNote', 'retentionSelect',
+    'mergedChatsSummary', 'mergedChatsSub', 'btnClearAllMerges',
     'swStatus', 'importUrlTemplate', 'toast',
     'updateBackdrop', 'btnRunShortcutSync', 'btnClipboardFromSheet',
     'detailBackdrop', 'detailBadge', 'detailAppName', 'detailTime',
     'detailTitle', 'detailSubtitle', 'detailMessage', 'detailOtpBar', 'detailOtpValue',
     'detailBundleId', 'btnStarNotif',
     'chatOptionsBackdrop', 'chatOptionsTitle', 'btnChatPinToggle',
+    'chatRenameBackdrop', 'chatRenameInput', 'chatRenameOriginal',
+    'chatMergeBackdrop', 'chatMergeList',
     'pasteBackdrop', 'pasteTextarea',
     'aliasBackdrop', 'aliasBundleCode', 'aliasInput',
     'blockedBackdrop', 'blockedAppsList',
@@ -172,16 +185,21 @@ function cacheElements() {
 
 function enrichRecord(rec) {
   const chat = getChatDescriptor(rec, state.aliases);
+  const rawChatKey = chat.chatKey;
+  const resolvedKey = resolveMergedChatKey(rawChatKey, state.chatMerges);
+  const customTitle = state.chatAliases[resolvedKey] || '';
   rec.appId = chat.meta.appId;
-  rec._chatKey = chat.chatKey;
-  rec._chatTitle = chat.chatTitle;
+  rec._rawChatKey = rawChatKey;
+  rec._chatKey = resolvedKey;
+  rec._defaultChatTitle = chat.chatTitle;
+  rec._chatTitle = customTitle || chat.chatTitle;
   rec._isGroup = chat.isGroup;
   rec._sender = chat.sender;
   rec._otp = extractOtpCode(rec.body, rec.title);
   rec._hasLink = hasHttpUrl(`${rec.title} ${rec.body}`);
   rec._media = detectMediaInfo(rec.body);
   rec._isSummary = isSummaryNoise(rec);
-  rec._search = trFold(`${chat.meta.name} ${chat.chatTitle} ${rec.appId} ${rec.title} ${rec.subtitle} ${rec.body}`);
+  rec._search = trFold(`${chat.meta.name} ${rec._chatTitle} ${chat.chatTitle} ${rec.appId} ${rec.title} ${rec.subtitle} ${rec.body}`);
   return rec;
 }
 
@@ -332,6 +350,7 @@ function buildChatsFromRecords(records) {
   const map = new Map();
   for (const rec of records) {
     let chat = map.get(rec._chatKey);
+    const isNative = rec._rawChatKey === rec._chatKey;
     if (!chat) {
       chat = {
         chatKey: rec._chatKey,
@@ -343,9 +362,16 @@ function buildChatsFromRecords(records) {
         unreadCount: 0,
         hasStar: false,
         pinned: state.pinnedChats.includes(rec._chatKey),
-        last: rec
+        last: rec,
+        _hasNative: isNative
       };
       map.set(rec._chatKey, chat);
+    } else if (isNative && !chat._hasNative) {
+      chat.chatTitle = rec._chatTitle;
+      chat.isGroup = rec._isGroup;
+      chat.appId = rec.appId;
+      chat.meta = getAppMeta(rec.appId, rec.appName, state.aliases);
+      chat._hasNative = true;
     }
     chat.messages.push(rec);
     if (rec.unread) chat.unreadCount++;
@@ -962,9 +988,49 @@ function renderStats() {
   const counts = new Map();
   for (const r of visible) counts.set(r.appId, (counts.get(r.appId) || 0) + 1);
 
+  const stats = computeArchiveStats(visible);
+  const cleanup = findCleanupCandidates(state.records);
+
   el.statTotal.textContent = String(visible.length);
   el.statChats.textContent = String(uniqueChats);
   el.statSize.textContent = formatBytes(bytes);
+
+  // Hızlı özet rozetleri
+  el.statQuickChips.textContent = '';
+  const quickItems = [
+    { label: 'Okunmamış', val: stats.unread },
+    { label: 'Yıldızlı', val: stats.starred },
+    { label: 'OTP Kodu', val: stats.otp },
+    { label: 'Medya', val: stats.media },
+    { label: 'Link', val: stats.links }
+  ];
+  for (const item of quickItems) {
+    const chip = document.createElement('span');
+    chip.className = 'stat-pill';
+    chip.textContent = `${item.label}: ${item.val}`;
+    el.statQuickChips.appendChild(chip);
+  }
+
+  // Son 7 gün & saatlik yerel SVG grafikler
+  el.weeklyChartWrap.textContent = '';
+  el.weeklyChartWrap.appendChild(renderWeeklyBarChartSvg(stats.daily, stats.maxDaily));
+  el.hourlyChartWrap.textContent = '';
+  el.hourlyChartWrap.appendChild(renderHourlyChartSvg(stats.hourly, stats.maxHourly));
+  el.peakHourNote.textContent = stats.peakHour >= 0
+    ? `En yoğun saat: ${String(stats.peakHour).padStart(2, '0')}:00–${String((stats.peakHour + 1) % 24).padStart(2, '0')}:00 (${stats.maxHourly} bildirim)`
+    : 'Saatlik yoğunluk için yeterli tarihli kayıt yok.';
+
+  // Bakım & logs.txt ipucu
+  const totalCleanup = cleanup.ids.length;
+  el.cleanupSub.textContent = totalCleanup > 0
+    ? `${cleanup.summaryCount} özet gürültüsü, ${cleanup.emptyCount} boş kayıt temizlenebilir`
+    : 'Temizlenecek boş veya özet kayıt yok';
+
+  const mergeCount = Object.keys(state.chatMerges).length;
+  const aliasCount = Object.keys(state.chatAliases).length;
+  el.mergedChatsSummary.classList.toggle('hidden', mergeCount === 0 && aliasCount === 0);
+  el.mergedChatsSub.textContent = `${aliasCount} özel sohbet adı · ${mergeCount} birleştirilmiş sohbet`;
+
   el.retentionSelect.value = String(state.retentionDays);
   el.toggleHideSummary.checked = state.hideSummary;
   el.syncModeSelect.value = state.syncMode;
@@ -1085,7 +1151,7 @@ function renderHeader() {
 
   if (inChat) {
     const msgs = state.records.filter((r) => r._chatKey === state.activeChatKey && !(state.hideSummary && r._isSummary));
-    const sample = msgs[0];
+    const sample = msgs.find((r) => r._rawChatKey === state.activeChatKey) || msgs[0];
     const meta = sample ? getAppMeta(sample.appId, sample.appName, state.aliases) : { name: 'Sohbet', color: '#334155', initials: '?', icon: '', messaging: false };
     el.headerChatAvatar.textContent = '';
     if (sample) {
@@ -1504,7 +1570,7 @@ function openBlockedSheet() {
 async function exportJson() {
   if (!state.records.length) { showToast('Dışa aktarılacak kayıt yok.'); return; }
   const payload = {
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     settings: {
       shortcutName: state.shortcutName,
@@ -1515,6 +1581,8 @@ async function exportJson() {
       theme: state.theme
     },
     aliases: state.aliases,
+    chatAliases: state.chatAliases,
+    chatMerges: state.chatMerges,
     blockedApps: state.blockedApps,
     pinnedChats: state.pinnedChats,
     notifications: state.records.map(stripInternal)
@@ -1595,6 +1663,14 @@ async function handleFileSelected(ev) {
           if (parsed.aliases && typeof parsed.aliases === 'object') {
             state.aliases = { ...state.aliases, ...parsed.aliases };
             await dbSetMeta(state.db, 'aliases', state.aliases);
+          }
+          if (parsed.chatAliases && typeof parsed.chatAliases === 'object') {
+            state.chatAliases = { ...state.chatAliases, ...parsed.chatAliases };
+            await dbSetMeta(state.db, 'chatAliases', state.chatAliases);
+          }
+          if (parsed.chatMerges && typeof parsed.chatMerges === 'object') {
+            state.chatMerges = { ...state.chatMerges, ...parsed.chatMerges };
+            await dbSetMeta(state.db, 'chatMerges', state.chatMerges);
           }
           if (Array.isArray(parsed.blockedApps)) {
             state.blockedApps = Array.from(new Set([...state.blockedApps, ...parsed.blockedApps]));
@@ -2017,6 +2093,100 @@ function bindEvents() {
   });
 
   document.getElementById('btnChatExportTxt').addEventListener('click', () => { el.chatOptionsBackdrop.classList.add('hidden'); exportActiveChatTxt(); });
+  document.getElementById('btnChatRenameTitle').addEventListener('click', () => {
+    const sample = state.records.find((r) => r._rawChatKey === state.activeChatKey)
+      || state.records.find((r) => r._chatKey === state.activeChatKey);
+    el.chatOptionsBackdrop.classList.add('hidden');
+    if (!sample) return;
+    el.chatRenameOriginal.textContent = sample._defaultChatTitle || sample._chatTitle;
+    el.chatRenameInput.value = state.chatAliases[sample._chatKey] || sample._chatTitle;
+    el.chatRenameBackdrop.classList.remove('hidden');
+    el.chatRenameInput.focus();
+  });
+  document.getElementById('btnCloseChatRename').addEventListener('click', () => el.chatRenameBackdrop.classList.add('hidden'));
+  el.chatRenameBackdrop.addEventListener('click', (ev) => { if (ev.target === el.chatRenameBackdrop) el.chatRenameBackdrop.classList.add('hidden'); });
+  document.getElementById('btnResetChatRename').addEventListener('click', async () => {
+    const key = state.activeChatKey;
+    if (!key) return;
+    delete state.chatAliases[key];
+    await dbSetMeta(state.db, 'chatAliases', state.chatAliases);
+    state.records.forEach((r) => { if (r._chatKey === key) enrichRecord(r); });
+    el.chatRenameBackdrop.classList.add('hidden');
+    render({ forceStats: true });
+    showToast('Sohbet adı varsayılana döndürüldü.');
+  });
+  document.getElementById('btnSaveChatRename').addEventListener('click', async () => {
+    const key = state.activeChatKey;
+    if (!key) return;
+    const nextName = el.chatRenameInput.value.trim();
+    if (nextName) state.chatAliases[key] = nextName;
+    else delete state.chatAliases[key];
+    await dbSetMeta(state.db, 'chatAliases', state.chatAliases);
+    state.records.forEach((r) => { if (r._chatKey === key) enrichRecord(r); });
+    el.chatRenameBackdrop.classList.add('hidden');
+    render({ forceStats: true });
+    showToast('Sohbet adı güncellendi.');
+  });
+
+  document.getElementById('btnChatMerge').addEventListener('click', () => {
+    const sourceKey = state.activeChatKey;
+    el.chatOptionsBackdrop.classList.add('hidden');
+    if (!sourceKey) return;
+    const targets = buildChatsFromRecords(getVisibleBaseRecords()).filter((c) => c.chatKey !== sourceKey);
+    const list = el.chatMergeList;
+    list.textContent = '';
+    if (targets.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'cell-row';
+      empty.textContent = 'Birleştirilecek başka sohbet yok.';
+      list.appendChild(empty);
+    } else {
+      targets.forEach((chat, idx) => {
+        if (idx > 0) {
+          const div = document.createElement('div');
+          div.className = 'cell-divider';
+          list.appendChild(div);
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cell-btn';
+        const body = document.createElement('div');
+        body.className = 'cell-body';
+        const t = document.createElement('div');
+        t.className = 'cell-title';
+        t.textContent = chat.chatTitle;
+        const sub = document.createElement('div');
+        sub.className = 'cell-sub';
+        sub.textContent = `${chat.meta.name} · ${chat.messages.length} mesaj`;
+        body.append(t, sub);
+        const chev = document.createElement('span');
+        chev.className = 'chevron';
+        chev.textContent = '›';
+        btn.append(createChatAvatar(chat), body, chev);
+        btn.addEventListener('click', async () => {
+          state.chatMerges[sourceKey] = chat.chatKey;
+          // Kaynak sohbet sabitlemesi varsa hedefe taşı
+          if (state.pinnedChats.includes(sourceKey)) {
+            state.pinnedChats = Array.from(new Set([
+              ...state.pinnedChats.filter((k) => k !== sourceKey),
+              chat.chatKey
+            ]));
+            await dbSetMeta(state.db, 'pinnedChats', state.pinnedChats);
+          }
+          await dbSetMeta(state.db, 'chatMerges', state.chatMerges);
+          state.records.forEach((r) => enrichRecord(r));
+          el.chatMergeBackdrop.classList.add('hidden');
+          showToast(`“${chat.chatTitle}” sohbetiyle birleştirildi.`);
+          openChat(chat.chatKey);
+        });
+        list.appendChild(btn);
+      });
+    }
+    el.chatMergeBackdrop.classList.remove('hidden');
+  });
+  document.getElementById('btnCloseChatMerge').addEventListener('click', () => el.chatMergeBackdrop.classList.add('hidden'));
+  el.chatMergeBackdrop.addEventListener('click', (ev) => { if (ev.target === el.chatMergeBackdrop) el.chatMergeBackdrop.classList.add('hidden'); });
+
   document.getElementById('btnChatRenameApp').addEventListener('click', () => {
     const sample = state.records.find((r) => r._chatKey === state.activeChatKey);
     el.chatOptionsBackdrop.classList.add('hidden');
@@ -2201,6 +2371,30 @@ function bindEvents() {
     render({ forceStats: true });
     showToast(`${demoIds.length} örnek kayıt silindi.`);
   });
+  document.getElementById('btnCleanupNoise').addEventListener('click', async () => {
+    const cleanup = findCleanupCandidates(state.records);
+    if (!cleanup.ids.length) {
+      showToast('Temizlenecek boş veya özet kayıt yok.');
+      return;
+    }
+    if (!window.confirm(`${cleanup.summaryCount} özet gürültüsü ve ${cleanup.emptyCount} boş kayıt silinsin mi?`)) return;
+    await dbDeleteNotifs(state.db, cleanup.ids);
+    const idSetDel = new Set(cleanup.ids);
+    cleanup.ids.forEach((id) => state.idSet.delete(id));
+    state.records = state.records.filter((r) => !idSetDel.has(r.id));
+    render({ forceStats: true });
+    showToast(`${cleanup.ids.length} gereksiz kayıt temizlendi.`);
+  });
+  el.btnClearAllMerges.addEventListener('click', async () => {
+    if (!window.confirm('Tüm özel sohbet adları ve birleştirmeler sıfırlansın mı? Mesajlar silinmez.')) return;
+    state.chatAliases = {};
+    state.chatMerges = {};
+    await dbSetMeta(state.db, 'chatAliases', {});
+    await dbSetMeta(state.db, 'chatMerges', {});
+    state.records.forEach((r) => enrichRecord(r));
+    render({ forceStats: true });
+    showToast('Sohbet adları ve birleştirmeler sıfırlandı.');
+  });
   document.getElementById('btnClearAll').addEventListener('click', async () => {
     if (!state.records.length) { showToast('Arşiv zaten boş.'); return; }
     if (!window.confirm('Cihazdaki tüm bildirim kayıtları kalıcı olarak silinecek. Devam edilsin mi?')) return;
@@ -2309,6 +2503,8 @@ function bindEvents() {
     if (!el.detailBackdrop.classList.contains('hidden')) closeDetail();
     else if (!el.updateBackdrop.classList.contains('hidden')) el.updateBackdrop.classList.add('hidden');
     else if (!el.chatOptionsBackdrop.classList.contains('hidden')) el.chatOptionsBackdrop.classList.add('hidden');
+    else if (!el.chatRenameBackdrop.classList.contains('hidden')) el.chatRenameBackdrop.classList.add('hidden');
+    else if (!el.chatMergeBackdrop.classList.contains('hidden')) el.chatMergeBackdrop.classList.add('hidden');
     else if (!el.pasteBackdrop.classList.contains('hidden')) el.pasteBackdrop.classList.add('hidden');
     else if (!el.aliasBackdrop.classList.contains('hidden')) el.aliasBackdrop.classList.add('hidden');
     else if (!el.blockedBackdrop.classList.contains('hidden')) el.blockedBackdrop.classList.add('hidden');
@@ -2326,6 +2522,8 @@ async function init() {
   state.db = await openDb();
   state.theme = await dbGetMeta(state.db, 'theme', 'dark');
   state.aliases = await dbGetMeta(state.db, 'aliases', {});
+  state.chatAliases = await dbGetMeta(state.db, 'chatAliases', {});
+  state.chatMerges = await dbGetMeta(state.db, 'chatMerges', {});
   state.blockedApps = await dbGetMeta(state.db, 'blockedApps', []);
   state.pinnedChats = await dbGetMeta(state.db, 'pinnedChats', []);
   state.hideSummary = Boolean(await dbGetMeta(state.db, 'hideSummary', true));

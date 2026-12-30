@@ -1,5 +1,5 @@
-/* Bildirim Geçmişi v0.4.2 — Kontrollü waiting + SKIP_WAITING + Görsel Rehber & Köprü Çevrimdışı Önbellek */
-const CACHE_NAME = 'bildirim-gecmisi-v8';
+/* Bildirim Geçmişi v0.5.0 — Kontrollü waiting + SKIP_WAITING + Çevrimdışı Önbellek */
+const CACHE_NAME = 'bildirim-gecmisi-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/crypto.js',
   './js/db.js',
   './js/demo.js',
+  './js/stats.js',
   './js/sw-client.js',
   './js/ui.js',
   './js/main.js',

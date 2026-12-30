@@ -408,6 +408,20 @@ export function getChatDescriptor(rec, aliases = {}) {
   };
 }
 
+// Zincirleme sohbet birleştirmelerini döngü korumasıyla çözer (A -> B -> C)
+export function resolveMergedChatKey(rawKey, chatMerges = {}) {
+  let key = rawKey;
+  if (!key || !chatMerges || typeof chatMerges !== 'object') return key;
+  const seen = new Set([key]);
+  for (let i = 0; i < 12; i++) {
+    const next = chatMerges[key];
+    if (!next || typeof next !== 'string' || seen.has(next)) break;
+    seen.add(next);
+    key = next;
+  }
+  return key;
+}
+
 export function startOfLocalDay(ts) {
   const d = new Date(ts);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

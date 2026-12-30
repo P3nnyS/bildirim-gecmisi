@@ -1,4 +1,4 @@
-# Bildirim Geçmişi (iOS · v0.4.2 · %100 Yerel · Pil Dostu)
+# Bildirim Geçmişi (iOS · v0.5.0 · %100 Yerel · Pil Dostu)
 
 iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olmadan** bildirim geçmişini kaydetmeni, **sohbet sohbet** gruplamanı, anında aramanı ve **AES-256-GCM şifreli PIN** ile korumanı sağlayan %100 yerel, reklamsız ve ultra hafif uygulama.
 
@@ -8,12 +8,12 @@ iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olma
 
 ---
 
-## v0.4.2 Yenilikler
+## v0.5.0 Yenilikler
 
-- **Görsel kurulum rehberi (sıfır kişisel veri):** Hem [README.md](./README.md) içinde hem de uygulama içi **Kurulum** sekmesinde 4 adet yüksek çözünürlüklü, örnek/kişisel veri içermeyen vektör (SVG) şema eklendi.
-- **Dynamic Island & hata olmadan Ana Ekran başlatıcısı:** Kestirmeler’de `Run saved script` yerine `URL’yi Aç` (`scriptable:///run/BildirimGecmisi`) kullanılarak bekleme göstergesi ve iptal hatası tamamen kaldırıldı.
-- **Tek dokunuşla Scriptable kodu kopyalama:** Uygulama içi `Kurulum` sekmesine **`Scriptable Kodunu Kopyala`** ve **`Başlatıcı URL Kopyala`** düğmeleri eklendi (Safari’den kopyalarken satır eksilme riski biter, çevrimdışı önbellekte de bulunur).
-- **`Telefon` tekrar temizliği:** Emoji varyasyon seçicisi (`\uFE0F`), fazla boşluk veya noktalama farkıyla oluşan `Kişi: Kişi` tekrarı `isDuplicateSenderBody` ile temizlendi.
+- **Yerel SVG istatistik grafikleri ve özet rozetler:** **Kurulum** sekmesinde sıfır bağımlılıklı **Son 7 Gün** çubuk grafiği, **Saatlik Dağılım (00–23)** yoğunluk grafiği, en yoğun saat notu ve hızlı sayaç rozetleri (`Okunmamış`, `Yıldızlı`, `OTP Kodu`, `Medya`, `Link`) eklendi.
+- **Sohbet adını değiştirme ve sohbet birleştirme:** Sohbet içi **`⋮`** menüsünden kalıcı **özel sohbet adı** verebilir veya farklı başlıklara bölünmüş sohbetleri tek sohbette (döngü korumalı, geri alınabilir ve **Yedek JSON v5** uyumlu olarak) birleştirebilirsin.
+- **Arşiv bakım temizliği:** Gürültülü özet bildirimleri (`5 sohbetten yeni mesajlar`) ve tamamen boş kayıtları tek dokunuşla temizleyen bakım satırı ile sohbet adı/birleştirme sıfırlama kontrolü eklendi.
+- **Katlanabilir görsel kurulum rehberi:** 4 adet sıfır kişisel verili SVG şema artık **Kurulum** sekmesinde düzenli akordeon (`<details>`) bölümler içinde açılıp kapanır; sayfa çok daha kompakt ve taranabilir.
 
 ---
 
@@ -84,8 +84,8 @@ Başka uygulamaya atmadan, dosya seçtirmeden ve sunucu olmadan `logs.txt` okur 
 ```text
 index.html                  # Sabit PWA kabuğu, görsel rehber ve erişilebilir UI
 styles.css                  # OLED #000000 + Açık tema, jest, filtre ve şema stilleri
-sw.js                       # Kontrollü waiting / SKIP_WAITING çevrimdışı önbellek (v8)
-js/                         # Sıfır bağımlılıklı ES modülleri (config/utils/parser/crypto/db/ui/main)
+sw.js                       # Kontrollü waiting / SKIP_WAITING çevrimdışı önbellek (v9)
+js/                         # Sıfır bağımlılıklı ES modülleri (config/utils/parser/crypto/db/stats/ui/main)
 bridge/scriptable-bridge.js # %100 yerel ve canlı Scriptable köprüsü
 docs/guides/*.svg           # Kişisel veri içermeyen vektör kurulum diyagramları
 tests/                      # node --test test paketi
