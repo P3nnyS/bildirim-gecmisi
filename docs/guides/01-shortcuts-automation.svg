@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 640" width="720" height="640" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#000000" flood-opacity="0.08"/>
+    </filter>
+    <clipPath id="phoneClip">
+      <rect x="20" y="16" width="680" height="608" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <!-- Arka plan -->
+  <rect x="0" y="0" width="720" height="640" fill="#0d1117"/>
+  <rect x="20" y="16" width="680" height="608" rx="28" fill="#f2f2f7"/>
+
+  <g clip-path="url(#phoneClip)">
+    <!-- Üst başlık -->
+    <rect x="20" y="16" width="680" height="68" fill="#ffffff"/>
+    <line x1="20" y1="84" x2="700" y2="84" stroke="#e5e5ea" stroke-width="1"/>
+    <circle cx="56" cy="50" r="16" fill="#f2f2f7"/>
+    <path d="M59 43 L51 50 L59 57" fill="none" stroke="#111113" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="228" y="34" width="32" height="32" rx="8" fill="#0a84ff"/>
+    <path d="M238 45 h12 v10 h-12 z M235 47 v6 M253 47 v6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="270" y="56" font-size="20" font-weight="700" fill="#111113">Bildirim Geçmişi</text>
+    <text x="462" y="54" font-size="14" fill="#8e8e93">▾</text>
+    <rect x="572" y="34" width="108" height="32" rx="16" fill="#e8f5e9"/>
+    <text x="626" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#1b7d35">iOS 27 · Örnek</text>
+
+    <!-- 1. Adım: Tetikleyici -->
+    <g filter="url(#cardShadow)">
+      <rect x="44" y="102" width="632" height="72" rx="18" fill="#ffffff"/>
+    </g>
+    <circle cx="76" cy="138" r="16" fill="#ff3b30"/>
+    <path d="M76 130 a5 5 0 0 0 -5 5 v4 l-2 2 h14 l-2 -2 v-4 a5 5 0 0 0 -5 -5 z" fill="#ffffff"/>
+    <rect x="104" y="122" width="114" height="32" rx="10" fill="#e6f7ea"/>
+    <text x="161" y="143" text-anchor="middle" font-size="14" font-weight="600" fill="#1a8f3a">Uygulama 1</text>
+    <text x="234" y="143" font-size="15" font-weight="500" fill="#111113">veya</text>
+    <rect x="278" y="122" width="114" height="32" rx="10" fill="#e5f2ff"/>
+    <text x="335" y="143" text-anchor="middle" font-size="14" font-weight="600" fill="#0066cc">Uygulama 2</text>
+    <text x="404" y="143" font-size="15" font-weight="600" fill="#111113">bildirimi aldığımda</text>
+    <rect x="556" y="122" width="102" height="32" rx="16" fill="#e8f5e9"/>
+    <text x="607" y="142" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b7d35">Anında Çalıştır</text>
+
+    <!-- Bağlantı çizgisi -->
+    <line x1="360" y1="174" x2="360" y2="194" stroke="#c7c7cc" stroke-width="2.5"/>
+
+    <!-- 2. Adım: Sözlük -->
+    <g filter="url(#cardShadow)">
+      <rect x="44" y="194" width="632" height="236" rx="18" fill="#ffffff"/>
+    </g>
+    <rect x="64" y="208" width="26" height="26" rx="7" fill="#ff9500"/>
+    <rect x="70" y="213" width="14" height="16" rx="2" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="100" y="227" font-size="17" font-weight="700" fill="#111113">Sözlük</text>
+    <text x="644" y="226" text-anchor="end" font-size="12" font-weight="600" fill="#8e8e93">6 satır · sol düz yazı, sağ Bildirim değişkeni</text>
+    <line x1="60" y1="242" x2="660" y2="242" stroke="#f0f0f5" stroke-width="1"/>
+
+    <!-- Sözlük satırları -->
+    <g font-size="14">
+      <circle cx="74" cy="260" r="8" fill="#ff3b30"/><rect x="70" y="259" width="8" height="2" fill="#fff"/>
+      <text x="96" y="265" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#111113">app</text>
+      <rect x="230" y="248" width="150" height="24" rx="7" fill="#e5f2ff"/>
+      <text x="305" y="265" text-anchor="middle" font-size="13" font-weight="600" fill="#0066cc">🔔 Uygulama / Ad</text>
+      <text x="652" y="265" text-anchor="end" font-size="12" fill="#8e8e93">Uygulama kimliği</text>
+      <line x1="60" y1="278" x2="660" y2="278" stroke="#f2f2f7" stroke-width="1"/>
+
+      <circle cx="74" cy="292" r="8" fill="#ff3b30"/><rect x="70" y="291" width="8" height="2" fill="#fff"/>
+      <text x="96" y="297" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#111113">name</text>
+      <rect x="230" y="280" width="150" height="24" rx="7" fill="#e5f2ff"/>
+      <text x="305" y="297" text-anchor="middle" font-size="13" font-weight="600" fill="#0066cc">🔔 Uygulama</text>
+      <text x="652" y="297" text-anchor="end" font-size="12" fill="#8e8e93">Görünen ad</text>
+      <line x1="60" y1="310" x2="660" y2="310" stroke="#f2f2f7" stroke-width="1"/>
+
+      <circle cx="74" cy="324" r="8" fill="#ff3b30"/><rect x="70" y="323" width="8" height="2" fill="#fff"/>
+      <text x="96" y="329" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#111113">title</text>
+      <rect x="230" y="312" width="150" height="24" rx="7" fill="#e5f2ff"/>
+      <text x="305" y="329" text-anchor="middle" font-size="13" font-weight="600" fill="#0066cc">🔔 Başlık</text>
+      <text x="652" y="329" text-anchor="end" font-size="12" fill="#8e8e93">Gönderen / başlık</text>
+      <line x1="60" y1="342" x2="660" y2="342" stroke="#f2f2f7" stroke-width="1"/>
+
+      <circle cx="74" cy="356" r="8" fill="#ff3b30"/><rect x="70" y="355" width="8" height="2" fill="#fff"/>
+      <text x="96" y="361" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#111113">subtitle</text>
+      <rect x="230" y="344" width="150" height="24" rx="7" fill="#e5f2ff"/>
+      <text x="305" y="361" text-anchor="middle" font-size="13" font-weight="600" fill="#0066cc">🔔 Alt Başlık</text>
+      <text x="652" y="361" text-anchor="end" font-size="12" fill="#8e8e93">Grup adı (varsa)</text>
+      <line x1="60" y1="374" x2="660" y2="374" stroke="#f2f2f7" stroke-width="1"/>
+
+      <circle cx="74" cy="388" r="8" fill="#ff3b30"/><rect x="70" y="387" width="8" height="2" fill="#fff"/>
+      <text x="96" y="393" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#111113">body</text>
+      <rect x="230" y="376" width="150" height="24" rx="7" fill="#e5f2ff"/>
+      <text x="305" y="393" text-anchor="middle" font-size="13" font-weight="600" fill="#0066cc">🔔 Gövde</text>
+      <text x="652" y="393" text-anchor="end" font-size="12" fill="#8e8e93">Mesaj metni</text>
+      <line x1="60" y1="406" x2="660" y2="406" stroke="#f2f2f7" stroke-width="1"/>
+
+      <circle cx="74" cy="418" r="8" fill="#ff3b30"/><rect x="70" y="417" width="8" height="2" fill="#fff"/>
+      <text x="96" y="423" font-family="ui-monospace, Menlo, monospace" font-weight="600" fill="#111113">date</text>
+      <rect x="230" y="408" width="150" height="20" rx="6" fill="#fff3cd"/>
+      <text x="305" y="422" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9a5b00">🔔 Tarih (ISO 8601)</text>
+      <text x="652" y="422" text-anchor="end" font-size="12" font-weight="600" fill="#9a5b00">2. görsele bak →</text>
+    </g>
+
+    <!-- Bağlantı çizgisi -->
+    <line x1="360" y1="430" x2="360" y2="448" stroke="#c7c7cc" stroke-width="2.5"/>
+
+    <!-- 3. Adım: Metin Dosyasına Ekle (doğru Türkçe sıra!) -->
+    <g filter="url(#cardShadow)">
+      <rect x="44" y="448" width="632" height="114" rx="18" fill="#ffffff"/>
+    </g>
+    <rect x="64" y="465" width="26" height="26" rx="7" fill="#e5f2ff"/>
+    <path d="M70 473 h14 M70 478 h14 M70 483 h9" stroke="#0066cc" stroke-width="2" stroke-linecap="round"/>
+    <rect x="100" y="463" width="176" height="30" rx="9" fill="#e5f2ff"/>
+    <text x="188" y="483" text-anchor="middle" font-size="14" font-weight="700" fill="#0066cc">Bildirim Geçmişi</text>
+    <rect x="286" y="463" width="110" height="30" rx="9" fill="#e5f2ff"/>
+    <text x="341" y="483" text-anchor="middle" font-size="14" font-weight="600" fill="#0066cc">Sonuna Ekle</text>
+    <text x="406" y="484" font-size="16" font-weight="700" fill="#111113">:</text>
+    <rect x="422" y="463" width="104" height="30" rx="9" fill="#fff2e0"/>
+    <text x="474" y="483" text-anchor="middle" font-size="14" font-weight="700" fill="#c96400">Sözlük</text>
+    <text x="652" y="483" text-anchor="end" font-size="11.5" font-weight="700" fill="#1b7d35">Doğru sıra ✓</text>
+
+    <line x1="60" y1="504" x2="660" y2="504" stroke="#f0f0f5" stroke-width="1"/>
+    <text x="66" y="524" font-size="14" fill="#111113">Dosya Yolu</text>
+    <text x="276" y="524" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="600" fill="#111113">logs.txt</text>
+    <text x="652" y="524" text-anchor="end" font-size="11.5" fill="#8e8e93">Klasör iPhone’umda seçilir</text>
+
+    <line x1="60" y1="534" x2="660" y2="534" stroke="#f0f0f5" stroke-width="1"/>
+    <text x="66" y="553" font-size="14" fill="#111113">Yeni Satır Yap</text>
+    <rect x="614" y="539" width="44" height="22" rx="11" fill="#34c759"/>
+    <circle cx="647" cy="550" r="8.5" fill="#ffffff"/>
+
+    <!-- Alt ipucu şeridi -->
+    <rect x="44" y="576" width="632" height="34" rx="12" fill="#e5f2ff"/>
+    <text x="360" y="598" text-anchor="middle" font-size="13" font-weight="600" fill="#0055b3">Son ayar: Alt ⓘ → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver: AÇIK  ·  Bildir: KAPALI</text>
+  </g>
+</svg>

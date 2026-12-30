@@ -2224,6 +2224,34 @@ code {
   }
 }
 
+/* v0.4.2 — Görsel kurulum şemaları */
+.guide-figure {
+  margin: 12px 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #0d1117;
+  border: 0.5px solid var(--border-strong);
+}
+
+.guide-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-caption {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  color: #b4b4bc;
+  text-align: center;
+  background: #14171d;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+
+.guide-btn-row {
+  margin: 10px 0 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

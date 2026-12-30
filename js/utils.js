@@ -13,6 +13,20 @@ export function trFold(str) {
   return stripInvisible(str).toLocaleLowerCase('tr-TR');
 }
 
+// Telefon / FaceTime bildirimlerinde emoji seçici (\uFE0F) veya boşluk farkıyla oluşan "Kişi: Kişi" tekrarını engeller
+export function isDuplicateSenderBody(sender, body) {
+  if (!sender || !body) return false;
+  const norm = (s) => trFold(s)
+    .replace(/[\uFE0E\uFE0F\u200D]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[:\-–—.,!?]+$/g, '')
+    .trim();
+  const ns = norm(sender);
+  const nb = norm(body);
+  if (!ns || !nb) return false;
+  return ns === nb;
+}
+
 export function hashStr(input) {
   let h = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {

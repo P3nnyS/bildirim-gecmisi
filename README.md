@@ -1,4 +1,4 @@
-# Bildirim Geçmişi (iOS · v0.4.1 · %100 Yerel · Pil Dostu)
+# Bildirim Geçmişi (iOS · v0.4.2 · %100 Yerel · Pil Dostu)
 
 iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olmadan** bildirim geçmişini kaydetmeni, **sohbet sohbet** gruplamanı, anında aramanı ve **AES-256-GCM şifreli PIN** ile korumanı sağlayan %100 yerel, reklamsız ve ultra hafif uygulama.
 
@@ -8,56 +8,88 @@ iPhone’da **Mac, bilgisayar, sunucu veya ücretli Apple Developer hesabı olma
 
 ---
 
-## v0.4.1 Yenilikler
+## v0.4.2 Yenilikler
 
-- **Canlı Scriptable Köprüsü (`logs.txt`, sıfır uygulama değiştirme):**
-  - [bridge/scriptable-bridge.js](./bridge/scriptable-bridge.js) artık çalışan **`logs.txt`** dosyanı (ve yedek olarak `inbox.txt` / `inbox.jsonl`) doğrudan okur ve **güvenlik için asla silmez**.
-  - Uygulama açılışında **ve** içerideki **`Güncelle`** düğmesine bastığında `bg-bridge://sync` kancasıyla **hiçbir başka uygulamaya atmadan, ekrandan çıkmadan** canlı yeniler.
-  - `BildirimGecmisi`, `Bildirim Geçmişi` ve `BildirimGecmisiInbox` yer imi adlarını otomatik tanır.
-- **Doğrulanmış Türkçe iOS 27 Kestirmeler Rehberi:** Gerçek Türkçe iOS 27 sırası (`[Klasör] Sonuna Ekle : [Sözlük]`), `ISO 8601` + `ISO 8601 Saati` ve `logs.txt` adımlarıyla güncellendi.
-- **v0.4.0 temel özellikleri:** Modüler ES mimarisi (`js/`), PBKDF2 + AES-256-GCM şifreli PIN kilidi, Türkçe `<mark>` arama vurgusu ve akıllı önizleme penceresi, `Tarih ▾` filtresi, sohbet içi 50’şerli sayfalama, kenardan geri kaydırma / satır kaydırma jestleri, Signal/Slack/BiP/WhatsApp Business ikonları ve çevrimdışı güvenli Service Worker.
+- **Görsel kurulum rehberi (sıfır kişisel veri):** Hem [README.md](./README.md) içinde hem de uygulama içi **Kurulum** sekmesinde 4 adet yüksek çözünürlüklü, örnek/kişisel veri içermeyen vektör (SVG) şema eklendi.
+- **Dynamic Island & hata olmadan Ana Ekran başlatıcısı:** Kestirmeler’de `Run saved script` yerine `URL’yi Aç` (`scriptable:///run/BildirimGecmisi`) kullanılarak bekleme göstergesi ve iptal hatası tamamen kaldırıldı.
+- **Tek dokunuşla Scriptable kodu kopyalama:** Uygulama içi `Kurulum` sekmesine **`Scriptable Kodunu Kopyala`** ve **`Başlatıcı URL Kopyala`** düğmeleri eklendi (Safari’den kopyalarken satır eksilme riski biter, çevrimdışı önbellekte de bulunur).
+- **`Telefon` tekrar temizliği:** Emoji varyasyon seçicisi (`\uFE0F`), fazla boşluk veya noktalama farkıyla oluşan `Kişi: Kişi` tekrarı `isDuplicateSenderBody` ile temizlendi.
 
 ---
 
-## Kurulum
+## Görselli Kurulum Rehberi
 
-### 1. Arka Plan Kayıt Otomasyonu (iOS 27+)
-1. **Kestirmeler** → **`+`** → **Otomasyon → Bildirim**.
-2. İstediğin uygulamaları seç, **Anında Çalıştır**, **Bildir: Kapalı**.
-3. **Sözlük** işlemi ekle (*sol taraf düz yazı, sağ taraf mavi Bildirim değişkeni*):
+### 1. Arka Plan Kayıt Kestirmesi (iOS 27 Türkçe + `logs.txt`)
+
+![iOS 27 Türkçe Kestirmeler bildirim otomasyonu ve Sözlük kurulum şeması](./docs/guides/01-shortcuts-automation.svg)
+
+1. **Kestirmeler → `+` → Otomasyon → Bildirim** seç. İstediğin uygulamaları işaretle. **Anında Çalıştır**, **Bildir: Kapalı**.
+2. **Sözlük** işlemi ekle (*sol taraf düz yazı, sağ taraf mavi Bildirim değişkeni*):
 
 | Sol (Anahtar) | Sağ (Değer) |
 | --- | --- |
-| `app` | **Bildirim → Uygulama** |
+| `app` | **Bildirim → Uygulama** *(veya Ad)* |
 | `name` | **Bildirim → Uygulama** |
 | `title` | **Bildirim → Başlık** |
 | `subtitle` | **Bildirim → Alt Başlık** |
 | `body` | **Bildirim → Gövde** |
 | `date` | **Bildirim → Tarih** (*Tarih Biçimi: **`ISO 8601`** + **`ISO 8601 Saati: Açık`**) |
 
-4. **Metin Dosyasına Ekle** işlemi ekle (Türkçe iOS 27 sırası):
+![Bildirim Tarih değişkeni ISO 8601 ve ISO 8601 Saati ayar şeması](./docs/guides/02-date-iso8601.svg)
+
+3. **Metin Dosyasına Ekle** ekle (Türkçe iOS 27’de doğru sıra):
    - **`Sonuna Ekle` öncesi:** **`iPhone’umda → Bildirim Geçmişi`** *(klasör)*
    - **`:` sonrası:** **`Sözlük`**
    - **`Dosya Yolu`:** **`logs.txt`**
    - **`Yeni Satır Yap`:** **Açık**
-5. Alt **`ⓘ` → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver** seçeneğini **AÇ**.
-
-### 2. Başka Uygulamaya Atmadan Kullanım (Önerilen: Ücretsiz Scriptable Köprüsü)
-1. App Store’dan ücretsiz **Scriptable** uygulamasını kur.
-2. [bridge/scriptable-bridge.js](./bridge/scriptable-bridge.js) dosyasının ham kodunu kopyalayıp Scriptable’da yeni bir scripte yapıştır (adı: **`Bildirim Geçmişi`**):
-   - Ham kod linki: https://raw.githubusercontent.com/P3nnyS/bildirim-gecmisi/backup-v0.1.0-test/bridge/scriptable-bridge.js
-3. Scriptable → **Ayarlar (sol üst çark) → File Bookmarks → `+`** → **`BildirimGecmisi`** adıyla **`iPhone’umda → Bildirim Geçmişi`** klasörünü (veya doğrudan `logs.txt`) ekle.
-4. Artık scripti çalıştırdığında (veya Kestirmeler üzerinden Ana Ekran ikonu yaptığında):
-   - Başka uygulamaya atmaz, dosya seçtirmez, sunucu kullanmaz (**%100 ücretsiz & yerel**).
-   - Açılışta **ve** içerideki **`Güncelle`** düğmesinde `logs.txt` canlı okunur.
-
-### 3. Alternatif (Scriptable olmadan PWA)
-- Safari’de **`https://p3nnys.github.io/bildirim-gecmisi/`** aç → **Paylaş → Ana Ekrana Ekle**.
-- Dosya seçerek (`logs.txt`), **Pano (PWA)** moduyla veya **URL Kestirmesi** (`#import=`, *Base64 Kodla* öncesinde **Metni Birleştir (Yeni Satırlar)** ekleyerek) kullanabilirsin.
+4. Alt **`ⓘ` → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver** seçeneğini **AÇ**.
 
 ---
 
-## Testler
+### 2. İsteğe Bağlı (%100 Yerel): Scriptable Canlı Köprüsü
+
+![Scriptable 3 adımlık yerel köprü kurulum şeması](./docs/guides/03-scriptable-setup.svg)
+
+Başka uygulamaya atmadan, dosya seçtirmeden ve sunucu olmadan `logs.txt` okur (**dosyayı asla silmez**).
+
+1. App Store’dan ücretsiz **Scriptable** uygulamasını kur.
+2. Uygulama içi **`Kurulum → Scriptable Kodunu Kopyala`** düğmesine bas *(veya ham link: https://raw.githubusercontent.com/P3nnyS/bildirim-gecmisi/backup-v0.1.0-test/bridge/scriptable-bridge.js)*.
+3. Scriptable → alt ortadaki **`+`** → kodu yapıştır → script adını **`BildirimGecmisi`** yap.
+4. Scriptable → sağ üst **ayarlar (iki çizgi) → File Bookmarks → `+`** → **`BildirimGecmisi`** adıyla *`iPhone’umda → Bildirim Geçmişi`* klasörünü (veya `logs.txt`) ekle.
+
+#### Dynamic Island & Hata Olmadan Ana Ekran İkonu
+
+![Run saved script yerine URL'yi Aç kullanarak Dynamic Island bekleyişini kaldırma şeması](./docs/guides/04-homescreen-launcher.svg)
+
+1. **Kestirmeler → `+`** → **`URL’yi Aç`** işlemini ekle.
+2. Adres olarak şunu yaz (*script adıyla birebir aynı olmalı*):
+   ```text
+   scriptable:///run/BildirimGecmisi
+   ```
+   *(Örn. Türkçe karakterli/boşluklu **`Bildirim geçmişi`** adını verdiysen kodlanmış hâlini yaz: `scriptable:///run/Bildirim%20ge%C3%A7mi%C5%9Fi`.)*
+3. **Paylaş → Ana Ekrana Ekle** → adını **`Bildirimler`** yap ve ekle!
+
+> **Not:** `Run saved script` kullanırsan Kestirmeler, Scriptable kapanana kadar Dynamic Island’da bekler ve süre dolunca *“iptal edildi”* hatası verir. `URL’yi Aç` ise 0.1 saniyede kapanıp sıfır hatayla açar.
+
+---
+
+### 3. Alternatif: Saf PWA (Ek Uygulama Olmadan)
+- Safari’de **`https://p3nnys.github.io/bildirim-gecmisi/`** aç → **Paylaş → Ana Ekrana Ekle**.
+- **Dosya Seç** (`logs.txt`), **Pano (PWA)** veya **URL Kestirmesi** (`#import=`, *Base64 Kodla* öncesinde **Metni Birleştir (Yeni Satırlar)** ekleyerek) kullanabilirsin.
+
+---
+
+## Proje Yapısı & Testler
+
+```text
+index.html                  # Sabit PWA kabuğu, görsel rehber ve erişilebilir UI
+styles.css                  # OLED #000000 + Açık tema, jest, filtre ve şema stilleri
+sw.js                       # Kontrollü waiting / SKIP_WAITING çevrimdışı önbellek (v8)
+js/                         # Sıfır bağımlılıklı ES modülleri (config/utils/parser/crypto/db/ui/main)
+bridge/scriptable-bridge.js # %100 yerel ve canlı Scriptable köprüsü
+docs/guides/*.svg           # Kişisel veri içermeyen vektör kurulum diyagramları
+tests/                      # node --test test paketi
+```
 
 ```bash
 npm test

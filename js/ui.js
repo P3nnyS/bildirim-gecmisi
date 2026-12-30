@@ -1,7 +1,7 @@
 /* Bildirim Geçmişi v0.4.0 — Güvenli DOM bileşenleri, Türkçe arama vurgulama ve iOS dokunma jestleri */
 
 import { ICON_GLYPHS, SVG_NS } from './config.js';
-import { trFold, getColorForLabel, getInitials } from './utils.js';
+import { trFold, isDuplicateSenderBody, getColorForLabel, getInitials } from './utils.js';
 
 export function createSvgGlyph(name, size) {
   const shapes = ICON_GLYPHS[name];
@@ -203,7 +203,7 @@ export function createMediaCardElement(media) {
 }
 
 export function formatPreviewBody(rec) {
-  if (rec._sender && rec.body && trFold(rec._sender) === trFold(rec.body)) {
+  if (isDuplicateSenderBody(rec._sender, rec.body)) {
     return rec._sender;
   }
   if (rec._media && rec.body.length <= 42) {

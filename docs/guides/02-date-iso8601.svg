@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 460" width="720" height="460" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <filter id="sh2" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#000000" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="720" height="460" fill="#0d1117"/>
+  <rect x="20" y="16" width="680" height="428" rx="28" fill="#f2f2f7"/>
+
+  <!-- Sheet tutamacı ve başlık -->
+  <rect x="336" y="28" width="48" height="5" rx="2.5" fill="#c7c7cc"/>
+  <text x="54" y="68" font-size="22" font-weight="700" fill="#111113">🔔 Bildirim → Tarih Ayarı</text>
+  <rect x="524" y="46" width="144" height="30" rx="15" fill="#fff3cd"/>
+  <text x="596" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#9a5b00">Tekrar/kayıp önler</text>
+
+  <!-- Alan listesi kartı -->
+  <g filter="url(#sh2)">
+    <rect x="44" y="92" width="632" height="178" rx="18" fill="#ffffff"/>
+  </g>
+  <g font-size="15" fill="#3a3a3c">
+    <text x="68" y="124">Başlık / Alt Başlık / Gövde / Uygulama</text>
+    <line x1="68" y1="138" x2="652" y2="138" stroke="#f0f0f5" stroke-width="1"/>
+    <text x="68" y="166" fill="#8e8e93">Zamana Duyarlı</text>
+    <line x1="68" y1="180" x2="652" y2="180" stroke="#f0f0f5" stroke-width="1"/>
+    <!-- Seçili Tarih satırı -->
+    <rect x="52" y="185" width="616" height="40" rx="10" fill="#eef6ff"/>
+    <text x="68" y="211" font-weight="700" fill="#0066cc">Tarih</text>
+    <path d="M632 206 l6 6 l12 -12" fill="none" stroke="#007aff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="68" y1="230" x2="652" y2="230" stroke="#f0f0f5" stroke-width="1"/>
+    <text x="68" y="256" fill="#8e8e93">Gönderen / Alıcı / İlişkili İçerikler / Ad</text>
+  </g>
+
+  <!-- Alt kart: ISO 8601 -->
+  <g filter="url(#sh2)">
+    <rect x="44" y="286" width="632" height="106" rx="18" fill="#ffffff"/>
+  </g>
+  <text x="68" y="324" font-size="16" font-weight="600" fill="#111113">Tarih Biçimi</text>
+  <rect x="520" y="302" width="132" height="32" rx="9" fill="#e5f2ff"/>
+  <text x="586" y="323" text-anchor="middle" font-size="15" font-weight="700" fill="#0066cc">ISO 8601 ↕</text>
+
+  <line x1="68" y1="342" x2="652" y2="342" stroke="#f0f0f5" stroke-width="1"/>
+  <text x="68" y="374" font-size="16" font-weight="600" fill="#111113">ISO 8601 Saati</text>
+  <rect x="602" y="354" width="50" height="28" rx="14" fill="#34c759"/>
+  <circle cx="638" cy="368" r="11" fill="#ffffff"/>
+
+  <!-- Örnek çıktı -->
+  <text x="64" y="422" font-size="13.5" fill="#5c5c64">Örnek:</text>
+  <text x="116" y="422" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="600" fill="#111113">2026-09-15T09:41:00+03:00</text>
+  <text x="656" y="422" text-anchor="end" font-size="12.5" font-weight="600" fill="#1b7d35">Saat ve dilim dahil ✓</text>
+</svg>

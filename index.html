@@ -326,7 +326,7 @@
               </div>
               <div class="cell-body">
                 <div class="cell-title">Uygulama güncellemesini kontrol et</div>
-                <div class="cell-sub" id="appVersionSub">Mevcut sürüm: v0.4.1</div>
+                <div class="cell-sub" id="appVersionSub">Mevcut sürüm: v0.4.2</div>
               </div>
               <span class="chevron" aria-hidden="true">›</span>
             </button>
@@ -489,32 +489,55 @@
             <h3 class="guide-subhead">A) Otomatik Kayıt Kestirmesi (ISO 8601 + <code>logs.txt</code>)</h3>
             <ol class="guide-steps">
               <li><em>Kestirmeler → + → Otomasyon → Bildirim</em> seç. İstediğin uygulamaları işaretle. <strong>Anında Çalıştır</strong>, <strong>Bildir: Kapalı</strong>.</li>
-              <li><strong>Sözlük</strong> işlemi ekle. <em><code>date</code> içindeki mavi <strong>Tarih</strong> etiketine dokunup <strong>Tarih Biçimi: ISO 8601</strong> ve <strong>ISO 8601 Saati: Açık</strong> seç!</em>
-                <div class="kv-grid">
-                  <span><code>app</code></span><span>Bildirim → <strong>Uygulama</strong></span>
-                  <span><code>name</code></span><span>Bildirim → <strong>Uygulama</strong></span>
-                  <span><code>title</code></span><span>Bildirim → <strong>Başlık</strong></span>
-                  <span><code>subtitle</code></span><span>Bildirim → <strong>Alt Başlık</strong></span>
-                  <span><code>body</code></span><span>Bildirim → <strong>Gövde</strong></span>
-                  <span><code>date</code></span><span>Bildirim → <strong>Tarih</strong> (<em>ISO 8601 + Saati</em>)</span>
+              <li><strong>Sözlük</strong> ekle: sol taraf düz yazı (<code>app, name, title, subtitle, body, date</code>), sağ taraf mavi <strong>Bildirim</strong> değişkeni.</li>
+              <li><code>date</code> içindeki mavi <strong>Tarih</strong> etiketine dokunup <strong>Tarih Biçimi: ISO 8601</strong> ve <strong>ISO 8601 Saati: Açık</strong> seç.</li>
+              <li><strong>Metin Dosyasına Ekle</strong> sırası (Türkçe iOS 27): <strong><code>[Bildirim Geçmişi klasörü]</code> → <code>Sonuna Ekle</code> : <code>[Sözlük]</code></strong>, <strong>Dosya Yolu: <code>logs.txt</code></strong>, <strong>Yeni Satır Yap: Açık</strong>.</li>
+              <li>Alt <strong>ⓘ → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver</strong> seçeneğini <strong>AÇ</strong>.</li>
+            </ol>
+
+            <figure class="guide-figure">
+              <img src="./docs/guides/01-shortcuts-automation.svg" alt="iOS 27 Türkçe Kestirmeler bildirim otomasyonu ve Sözlük kurulum diyagramı" loading="lazy" decoding="async">
+              <figcaption class="guide-caption">Türkçe iOS 27 Kestirmeler doğru yerleşim (örnek verisiz şema)</figcaption>
+            </figure>
+
+            <figure class="guide-figure">
+              <img src="./docs/guides/02-date-iso8601.svg" alt="Bildirim Tarih değişkeninde ISO 8601 ve ISO 8601 Saati ayar diyagramı" loading="lazy" decoding="async">
+              <figcaption class="guide-caption">Tekrar ve kayıp önlemek için ISO 8601 + saat açık olmalı</figcaption>
+            </figure>
+
+            <h3 class="guide-subhead">B) İsteğe Bağlı (%100 Yerel): Scriptable Canlı Köprüsü</h3>
+            <p class="guide-intro">Başka uygulamaya atmadan, dosya seçtirmeden ve sunucu olmadan <code>logs.txt</code> okur (dosyayı <strong>silmez</strong>).</p>
+            <div class="guide-btn-row">
+              <button type="button" class="primary-btn full-btn" id="btnCopyBridgeCode">Scriptable Kodunu Kopyala (Tek Dokunuş)</button>
+            </div>
+            <ol class="guide-steps">
+              <li>App Store’dan ücretsiz <strong>Scriptable</strong> uygulamasını indir → alt ortadaki <strong>+</strong> → üstteki düğmeyle kopyaladığın kodu yapıştır → adını <strong><code>BildirimGecmisi</code></strong> yap.</li>
+              <li>Sağ üstteki <strong>ayarlar (iki çizgi) → File Bookmarks → +</strong> ile <strong><code>BildirimGecmisi</code></strong> adında <em>iPhone’umda → Bildirim Geçmişi</em> klasörünü ekle.</li>
+              <li><strong>Ana Ekran ikonu (Dynamic Island &amp; hata olmadan):</strong> Kestirmeler’de <em>Run saved script</em> yerine <strong>URL’yi Aç</strong> kullan ve şunu yapıştır:
+                <div class="template-box">
+                  <div class="template-head">
+                    <span>Scriptable başlatıcı URL</span>
+                    <button type="button" class="mini-copy-btn" id="btnCopyScriptableUrl">Kopyala</button>
+                  </div>
+                  <pre class="template-code" id="scriptableLaunchUrl">scriptable:///run/BildirimGecmisi</pre>
                 </div>
               </li>
-              <li><strong>Metin Dosyasına Ekle</strong> ekle. Türkçe iOS 27’de doğru sıra: <strong><code>[Bildirim Geçmişi klasörü]</code> → <code>Sonuna Ekle</code> : <code>[Sözlük]</code></strong>, <strong>Dosya Yolu: <code>logs.txt</code></strong>, <strong>Yeni Satır Yap: Açık</strong>.</li>
-              <li>Alt <strong>ⓘ → Gizlilik → Kilitliyken Çalıştırmaya İzin Ver</strong> aç.</li>
+              <li>Bu başlatıcı kestirmeyi <strong>Paylaş → Ana Ekrana Ekle</strong> ile ekrana koy.</li>
             </ol>
 
-            <h3 class="guide-subhead">B) Önerilen (%100 Yerel): Scriptable Canlı Köprüsü</h3>
-            <p class="guide-intro">Başka uygulamaya atmadan, dosya seçtirmeden ve sunucu olmadan çalışır.</p>
-            <ol class="guide-steps">
-              <li>App Store’dan ücretsiz <strong>Scriptable</strong> uygulamasını kur.</li>
-              <li>Repodaki <code>bridge/scriptable-bridge.js</code> kodunu yeni bir scripte yapıştır (adı: <strong>Bildirim Geçmişi</strong>).</li>
-              <li>Scriptable → <strong>Ayarlar → File Bookmarks → +</strong> ile <strong><code>BildirimGecmisi</code></strong> adında <em>iPhone’umda → Bildirim Geçmişi</em> klasörünü (veya <code>logs.txt</code>) ekle.</li>
-              <li>Artık Scriptable üzerinden açtığında ve içeride <strong>Güncelle</strong>ye bastığında <code>logs.txt</code> ekrandan çıkmadan canlı okunur (dosya <strong>silinmez</strong>).</li>
-            </ol>
+            <figure class="guide-figure">
+              <img src="./docs/guides/03-scriptable-setup.svg" alt="Scriptable 3 adımlık yerel köprü kurulum diyagramı" loading="lazy" decoding="async">
+              <figcaption class="guide-caption">Scriptable 3 adım: Kodu ekle → File Bookmark → Canlı güncelle</figcaption>
+            </figure>
 
-            <h3 class="guide-subhead">C) Alternatif: Pano (PWA) veya URL Kestirmesi</h3>
+            <figure class="guide-figure">
+              <img src="./docs/guides/04-homescreen-launcher.svg" alt="Run saved script yerine URL'yi Aç kullanarak Dynamic Island bekleyişini kaldırma diyagramı" loading="lazy" decoding="async">
+              <figcaption class="guide-caption">Dynamic Island dönmesini ve iptal hatasını tamamen önler</figcaption>
+            </figure>
+
+            <h3 class="guide-subhead">C) Alternatif: Saf PWA (Dosya Seç / Pano / URL)</h3>
             <ol class="guide-steps">
-              <li><strong>Pano (PWA):</strong> Kestirme <em>Dosya Al</em> (<code>logs.txt</code>) → <em>Panoya Kopyala</em>; uygulamada <strong>Pano (PWA)</strong> modunu seç.</li>
+              <li><strong>Dosya / Pano (PWA):</strong> Ek uygulama kurmadan Safari’den Ana Ekrana ekleyip <code>logs.txt</code> seçebilir veya <strong>Pano (PWA)</strong> modunu kullanabilirsin.</li>
               <li><strong>URL (<code>#import=</code>):</strong> <em>Dosya Al</em> → <em>Metni Böl (Satırlar)</em> → <em>Son N Öğeyi Al</em> → <strong>Metni Birleştir (Yeni Satırlar)</strong> → <em>Base64 Kodla (Satır Sonları: Yok)</em> → <em>URL’yi Aç</em>:
                 <div class="template-box">
                   <div class="template-head">
@@ -539,7 +562,7 @@
 
         <div class="section-group">
           <div class="privacy-footer">
-            <strong>Bildirim Geçmişi v0.4.1 · %100 Yerel · Sıfır İzleyici</strong>
+            <strong>Bildirim Geçmişi v0.4.2 · %100 Yerel · Sıfır İzleyici</strong>
             <span>Hiçbir bildirim cihazından dışarı çıkmaz.</span>
             <span class="version-line" id="swStatus">Çevrimdışı önbellek hazırlanıyor…</span>
           </div>

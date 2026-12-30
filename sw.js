@@ -1,5 +1,5 @@
-/* Bildirim Geçmişi v0.4.1 — Kontrollü waiting + SKIP_WAITING + Modüler Çevrimdışı Önbellek */
-const CACHE_NAME = 'bildirim-gecmisi-v7';
+/* Bildirim Geçmişi v0.4.2 — Kontrollü waiting + SKIP_WAITING + Görsel Rehber & Köprü Çevrimdışı Önbellek */
+const CACHE_NAME = 'bildirim-gecmisi-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,11 @@ const ASSETS = [
   './js/sw-client.js',
   './js/ui.js',
   './js/main.js',
+  './bridge/scriptable-bridge.js',
+  './docs/guides/01-shortcuts-automation.svg',
+  './docs/guides/02-date-iso8601.svg',
+  './docs/guides/03-scriptable-setup.svg',
+  './docs/guides/04-homescreen-launcher.svg',
   './icons/icon.svg',
   './icons/icon-180.png',
   './icons/icon-192.png',
@@ -24,8 +29,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
-  // Not: Yeni sürüm kullanıcı "Yenile" diyene kadar waiting durumunda bekler
-  // (registerServiceWorker + SKIP_WAITING akışı gerçekten devreye girer)
 });
 
 self.addEventListener('activate', (event) => {
@@ -49,7 +52,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // version.json her zaman ağdan kontrol edilsin (önbelleğe alınmasın)
   if (url.pathname.endsWith('/version.json')) {
     event.respondWith(fetch(req, { cache: 'no-store' }));
     return;

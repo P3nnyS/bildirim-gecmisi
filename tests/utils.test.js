@@ -8,7 +8,8 @@ import {
   detectMediaInfo,
   isSummaryNoise,
   compareSemver,
-  safeCsvCell
+  safeCsvCell,
+  isDuplicateSenderBody
 } from '../js/utils.js';
 
 test('extractOtpCode handles spaced/hyphenated codes and ignores card last-4, amounts and years', () => {
@@ -115,3 +116,11 @@ test('detectMediaInfo, isSummaryNoise, compareSemver, safeCsvCell', () => {
   assert.equal(safeCsvCell('=SUM(A1:A2)'), `"'=SUM(A1:A2)"`);
   assert.equal(safeCsvCell('Merhaba "dunya"'), '"Merhaba ""dunya"""');
 });
+
+test('isDuplicateSenderBody ignores variation selectors, extra spaces and trailing punctuation', () => {
+  assert.equal(isDuplicateSenderBody('Ahmet ☎️', 'Ahmet ☎'), true);
+  assert.equal(isDuplicateSenderBody('Kişi Adı ', 'Kişi  Adı:'), true);
+  assert.equal(isDuplicateSenderBody('Ahmet', 'Akşam görüşelim'), false);
+  assert.equal(isDuplicateSenderBody('', 'Merhaba'), false);
+});
+

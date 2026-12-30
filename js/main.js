@@ -12,6 +12,7 @@ import {
 } from './config.js';
 import {
   trFold,
+  isDuplicateSenderBody,
   getAppMeta,
   getSenderColor,
   isSummaryNoise,
@@ -513,7 +514,7 @@ function renderChats() {
     bottom.className = 'chat-row-bottom';
     const preview = document.createElement('span');
     preview.className = 'chat-row-preview';
-    const suppressSender = chat.last._sender && trFold(chat.last._sender) === trFold(chat.last.body);
+    const suppressSender = isDuplicateSenderBody(chat.last._sender, chat.last.body);
     if (chat.last._sender && !suppressSender) {
       const sStrong = document.createElement('strong');
       appendHighlightedText(sStrong, `${chat.last._sender}: `, state.searchQuery);
@@ -666,7 +667,7 @@ function renderChatDetail({ preserveScroll = false } = {}) {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openDetail(rec); }
     });
 
-    const suppressSender = rec._sender && trFold(rec._sender) === trFold(rec.body);
+    const suppressSender = isDuplicateSenderBody(rec._sender, rec.body);
     if (rec._sender && !suppressSender && !sameSenderTight) {
       const sender = document.createElement('div');
       sender.className = 'msg-sender';
@@ -2215,6 +2216,20 @@ function bindEvents() {
   });
 
   document.getElementById('btnCopyImportUrl').addEventListener('click', () => copyText(el.importUrlTemplate.textContent, 'URL şablonu kopyalandı.'));
+  document.getElementById('btnCopyScriptableUrl').addEventListener('click', () => {
+    const urlEl = document.getElementById('scriptableLaunchUrl');
+    copyText(urlEl ? urlEl.textContent : 'scriptable:///run/BildirimGecmisi', 'Başlatıcı URL kopyalandı.');
+  });
+  document.getElementById('btnCopyBridgeCode').addEventListener('click', async () => {
+    try {
+      const res = await fetch('./bridge/scriptable-bridge.js');
+      if (!res.ok) throw new Error('fetch');
+      const code = await res.text();
+      await copyText(code, 'Scriptable kodu kopyalandı! Scriptable’da yapıştır.');
+    } catch (_) {
+      showToast('Kod okunamadı; GitHub ham linkinden kopyalayabilirsin.');
+    }
+  });
 
   // Bildirim detay sheet
   document.getElementById('btnCloseDetail').addEventListener('click', closeDetail);
